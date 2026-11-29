@@ -41,6 +41,10 @@ neoForge {
 // Access Transformer（NoFall 需要 onGround 可写）
 neoForge.accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
 
+tasks.named('regressionTest', JavaExec) {
+	mainClass = 'mc.basalt.client.system.config.NeoForgeRegressionTests'
+}
+
 tasks.withType(JavaCompile).configureEach {
 	it.inputs.dir('../common/src/main/java')
 }
