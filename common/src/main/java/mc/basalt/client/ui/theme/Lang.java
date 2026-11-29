@@ -27,7 +27,7 @@ public final class Lang {
             Map.entry("NoFall", "Eliminates fall damage."),
             Map.entry("Step", "Step up blocks without jumping."),
             Map.entry("Jesus", "Walk on water."),
-            Map.entry("Scaffold", "Automatically places blocks under you."),
+            Map.entry("Scaffold", "Builds below you with configurable depth and layer count; can keep a fixed height."),
             Map.entry("SafeWalk", "Prevents falling off edges while walking."),
             Map.entry("EntityControl", "Fly and steer riding entities."),
             Map.entry("Timer", "Changes the client tick speed."),

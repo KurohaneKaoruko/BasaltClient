@@ -23,7 +23,8 @@
 		"MixinCamera",
 		"MixinDeltaTracker",
 		"MixinClientPacketListener",
-		"IMinecraftAccessor"
+		"IMinecraftAccessor",
+		"IMultiPlayerGameModeAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -54,4 +54,8 @@ public abstract class Setting<T> {
     public T getDefaultValue() {
         return defaultValue;
     }
+
+    public void reset() {
+        set(defaultValue);
+    }
 }

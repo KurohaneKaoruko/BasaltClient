@@ -18,6 +18,21 @@ import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.theme.ThemeManager;
+import mc.basalt.client.ui.widget.ClickGuiLayout;
+import mc.basalt.client.utils.ScaffoldPlacement;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
@@ -29,6 +44,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -41,6 +57,8 @@ public final class RegressionTests {
         theme();
         events();
         hud();
+        layout();
+        scaffold();
         Path directory = Files.createTempDirectory("basalt-regression-");
         try {
             files(directory);
@@ -66,6 +84,9 @@ public final class RegressionTests {
         check(changes.get() == 1 && observed.get() == 1, "Only actual changes notify observers");
         expect(NullPointerException.class, () -> bool.set(null));
         check(bool.get(), "A null value cannot replace a boolean");
+        bool.reset();
+        bool.reset();
+        check(!bool.get() && changes.get() == 2 && observed.get() == 2, "Reset restores defaults and notifies only for an actual change");
 
         DoubleSetting number = new DoubleSetting("number", 2.0, 1, 5, 0.5);
         number.set(100.0);
@@ -78,6 +99,8 @@ public final class RegressionTests {
         expect(IllegalArgumentException.class, () -> number.set(Double.POSITIVE_INFINITY));
         expect(IllegalArgumentException.class, () -> number.set(null));
         check(number.get() == 2.5, "Invalid numbers preserve the current value");
+        number.reset();
+        check(number.get() == 2, "Numeric settings reset through their validation");
 
         String[] modes = {"one", "two"};
         ModeSetting mode = new ModeSetting("mode", "one", modes);
@@ -88,6 +111,10 @@ public final class RegressionTests {
         check(mode.get().equals("two"), "Invalid modes preserve the current value");
         mode.cycle();
         check(mode.get().equals("one"), "Mode cycling wraps after a failed update");
+        mode.cycle();
+        mode.reset();
+        mode.cycle();
+        check(mode.get().equals("two"), "Mode cycling remains synchronized after resetting");
         expect(IllegalArgumentException.class, () -> new ModeSetting("empty", "one"));
     }
 
@@ -180,6 +207,99 @@ public final class RegressionTests {
         expect(IllegalArgumentException.class, () -> ConfigValues.integer(object("{\"x\":1.5}").get("x")));
         expect(IllegalArgumentException.class, () -> ConfigValues.integer(object("{\"x\":2147483648}").get("x")));
         expect(IllegalArgumentException.class, () -> ConfigValues.string(JsonNull.INSTANCE));
+    }
+
+    private static void layout() {
+        List<Integer> sizes = List.of(8, 12, 0, -1, 6, 20);
+        for (int width : List.of(120, 270, 320, 480, 640, 960, 1920)) {
+            ClickGuiLayout.Layout layout = ClickGuiLayout.compute(width, sizes);
+            check(layout.panels().size() == sizes.size(), "Every category remains accessible at width " + width);
+            check(layout.panels().stream().allMatch(panel -> panel.x() >= 0 && panel.x() + panel.width() <= width),
+                    "Category cards fit the viewport at width " + width);
+            check(layout.height() == layout.panels().stream().mapToInt(panel -> panel.y() + panel.height()).max().orElse(0),
+                    "Scroll extent includes the last module at width " + width);
+            boolean overlap = false;
+            for (int i = 0; i < layout.panels().size(); i++) {
+                ClickGuiLayout.Panel a = layout.panels().get(i);
+                for (ClickGuiLayout.Panel b : layout.panels().subList(i + 1, layout.panels().size())) {
+                    overlap |= a.x() < b.x() + b.width() && a.x() + a.width() > b.x()
+                            && a.y() < b.y() + b.height() && a.y() + a.height() > b.y();
+                }
+            }
+            check(!overlap, "Category cards never overlap at width " + width);
+        }
+        ClickGuiLayout.Layout collapsed = ClickGuiLayout.compute(320, List.of(-1, 0));
+        check(collapsed.panels().get(0).height() == ClickGuiLayout.HEADER, "Collapsed categories have no invisible module rows");
+        check(collapsed.panels().get(1).height() > ClickGuiLayout.HEADER, "Empty categories leave room for their search message");
+        check(ClickGuiLayout.compute(320, List.of()).height() == 0, "An empty layout does not create a scroll area");
+    }
+
+    private static void scaffold() throws Exception {
+        for (int offset = 1; offset <= 4; offset++) {
+            for (int layers = 1; layers <= 4; layers++) {
+                List<BlockPos> targets = ScaffoldPlacement.targets(-0.1, 64, -16.01, offset, layers);
+                check(targets.size() == layers && targets.stream().distinct().count() == layers,
+                        "Scaffold places exactly the configured number of layers: " + offset + "/" + layers);
+                check(targets.getFirst().equals(new BlockPos(-1, 64 - offset, -17))
+                                && targets.getLast().equals(new BlockPos(-1, 64 - offset - layers + 1, -17)),
+                        "Scaffold respects depth and floors negative coordinates: " + offset + "/" + layers);
+            }
+        }
+        check(ScaffoldPlacement.targets(0.99, -60, 15.99, 1, 1).equals(List.of(new BlockPos(0, -61, 15))),
+                "One configured layer never plans extra blocks above or below the target");
+        expect(IllegalArgumentException.class, () -> ScaffoldPlacement.targets(0, 64, 0, 0, 1));
+        expect(IllegalArgumentException.class, () -> ScaffoldPlacement.targets(0, 64, 0, 1, 5));
+
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        List<ItemStack> hotbar = List.of(new ItemStack(Items.DIAMOND_PICKAXE), ItemStack.EMPTY,
+                new ItemStack(Items.TORCH), new ItemStack(Items.SAND), new ItemStack(Items.COBBLESTONE),
+                new ItemStack(Items.OAK_PLANKS), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
+        check(ScaffoldPlacement.blockSlots(hotbar, 0, true).equals(List.of(4, 5)),
+                "A tool in the first hotbar slot does not stop automatic block selection");
+        check(ScaffoldPlacement.blockSlots(hotbar, 5, true).equals(List.of(5, 4)), "Prefer the selected usable stack before switching slots");
+        check(ScaffoldPlacement.blockSlots(hotbar, 0, false).isEmpty(), "Disabling automatic selection preserves a selected tool");
+        check(ScaffoldPlacement.blockSlots(hotbar, 5, false).equals(List.of(5)), "Manual selection can still place from the selected block stack");
+        check(ScaffoldPlacement.blockSlots(List.of(), -1, true).isEmpty(), "An empty hotbar has no block candidates");
+        for (var item : List.of(Items.STONE, Items.OAK_PLANKS, Items.GLASS, Items.WHITE_WOOL)) {
+            check(ScaffoldPlacement.isBuildingBlock(new ItemStack(item)), "Accept a solid building block: " + item);
+        }
+        for (var item : List.of(Items.TORCH, Items.SAND, Items.GRAVEL, Items.TNT, Items.MAGMA_BLOCK,
+                Items.CHEST, Items.OAK_SLAB, Items.WATER_BUCKET, Items.POWDER_SNOW_BUCKET)) {
+            check(!ScaffoldPlacement.isBuildingBlock(new ItemStack(item)), "Skip an unsuitable building item: " + item);
+        }
+        check(!ScaffoldPlacement.isBuildingBlock(ItemStack.EMPTY), "An empty stack cannot be placed");
+
+        BlockPos target = new BlockPos(-1, 63, -17);
+        Vec3 eye = Vec3.atCenterOf(target).add(0, 2.12, 0);
+        for (Direction direction : Direction.values()) {
+            BlockPos support = target.relative(direction);
+            List<BlockHitResult> hits = ScaffoldPlacement.supportFaces(new TestBlocks(Map.of(support, Blocks.STONE.defaultBlockState())), target, eye, 6);
+            check(hits.size() == 1 && hits.getFirst().getBlockPos().equals(support)
+                            && hits.getFirst().getDirection() == direction.getOpposite()
+                            && hits.getFirst().getBlockPos().relative(hits.getFirst().getDirection()).equals(target),
+                    "Click the supporting neighbor toward the target: " + direction);
+            Vec3 expected = Vec3.atCenterOf(target).add(Vec3.atLowerCornerOf(direction.getNormal()).scale(0.5));
+            check(hits.getFirst().getLocation().distanceToSqr(expected) < 1.0e-10, "Hit the shared face center: " + direction);
+        }
+        check(ScaffoldPlacement.supportFaces(new TestBlocks(Map.of()), target, eye, 6).isEmpty(), "Do not click empty space without supporting blocks");
+        TestBlocks floor = new TestBlocks(Map.of(target.below(), Blocks.STONE.defaultBlockState()));
+        check(ScaffoldPlacement.supportFaces(floor, target, eye, 2).isEmpty(), "Supporting faces outside interaction reach are rejected");
+        for (var block : List.of(Blocks.CHEST, Blocks.CRAFTING_TABLE, Blocks.NOTE_BLOCK, Blocks.ANVIL, Blocks.SHORT_GRASS)) {
+            check(ScaffoldPlacement.supportFaces(new TestBlocks(Map.of(target.below(), block.defaultBlockState())), target, eye, 6).isEmpty(),
+                    "Skip replaceable or interactive support: " + block);
+        }
+        List<BlockHitResult> sorted = ScaffoldPlacement.supportFaces(new TestBlocks(Map.of(target.below(), Blocks.STONE.defaultBlockState(),
+                target.above(), Blocks.STONE.defaultBlockState())), target, eye, 6);
+        check(sorted.getFirst().getBlockPos().equals(target.above()), "Try the nearest valid supporting face first");
+    }
+
+    private record TestBlocks(Map<BlockPos, BlockState> blocks) implements BlockGetter {
+        @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
+        @Override public BlockState getBlockState(BlockPos pos) { return blocks.getOrDefault(pos, Blocks.AIR.defaultBlockState()); }
+        @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
+        @Override public int getHeight() { return 384; }
+        @Override public int getMinBuildHeight() { return -64; }
     }
 
     private static void modulesAndPresets(Path directory) throws Exception {

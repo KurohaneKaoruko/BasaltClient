@@ -25,7 +25,7 @@ subprojects {
 	// 无需新增测试依赖：两种加载器分别在自己的运行时类路径验证共享逻辑。
 	tasks.register('regressionTest', JavaExec) {
 		group = 'verification'
-		description = 'Run shared configuration, event and HUD regression checks'
+		description = 'Run shared configuration, input, HUD, Scaffold and layout regression checks'
 		dependsOn tasks.named('testClasses')
 		classpath = sourceSets.test.runtimeClasspath
 		mainClass = 'mc.basalt.client.system.config.RegressionTests'
