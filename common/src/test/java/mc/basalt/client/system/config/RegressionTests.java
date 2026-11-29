@@ -21,6 +21,7 @@ import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.ui.widget.ClickGuiLayout;
 import mc.basalt.client.utils.ScaffoldPlacement;
 import mc.basalt.client.utils.HotbarSelection;
+import mc.basalt.client.system.modules.player.AutoMine;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -287,6 +288,13 @@ public final class RegressionTests {
         check(HotbarSelection.canHarvest(harvest, Blocks.DIAMOND_ORE.defaultBlockState()), "Tool rules determine whether ore drops can be harvested");
         check(!HotbarSelection.canHarvest(ItemStack.EMPTY, Blocks.DIAMOND_ORE.defaultBlockState()), "A fast unsuitable item must not be treated as a harvesting tool");
         check(HotbarSelection.canHarvest(ItemStack.EMPTY, Blocks.DIRT.defaultBlockState()), "Blocks without a tool requirement allow hand harvesting");
+        for (var block : List.of(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.NETHER_GOLD_ORE,
+                Blocks.NETHER_QUARTZ_ORE, Blocks.ANCIENT_DEBRIS)) {
+            check(AutoMine.isOre(block.defaultBlockState()), "Recognize a vanilla ore without a name substring: " + block);
+        }
+        for (var block : List.of(Blocks.SPORE_BLOSSOM, Blocks.DIAMOND_BLOCK, Blocks.IRON_BLOCK, Blocks.STONE)) {
+            check(!AutoMine.isOre(block.defaultBlockState()), "Ore-only mining excludes decorative and storage blocks: " + block);
+        }
     }
 
     private static void scaffold() throws Exception {

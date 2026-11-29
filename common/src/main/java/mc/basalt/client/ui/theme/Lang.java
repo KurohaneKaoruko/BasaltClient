@@ -14,7 +14,7 @@ public final class Lang {
 
     /** 模块英文描述表（key = 模块注册名）。 */
     private static final Map<String, String> MODULE_DESCRIPTIONS_EN = Map.ofEntries(
-            Map.entry("Killaura", "Automatically attacks the nearest target."),
+            Map.entry("Killaura", "Automatically attacks allowed nearby targets; neutral mobs are excluded by default."),
             Map.entry("Velocity", "Cancels knockback and explosion motion."),
             Map.entry("AutoTotem", "Automatically swaps a totem to the offhand at low health."),
             Map.entry("AutoArmor", "Automatically equips the best armor."),
@@ -63,7 +63,7 @@ public final class Lang {
             Map.entry("AntiHunger", "Reduces server-side hunger drain."),
             Map.entry("LongJump", "Boosts horizontal jump distance."),
             Map.entry("NoRender", "Removes various screen overlays."),
-            Map.entry("AutoMine", "Automatically mines targeted blocks."));
+            Map.entry("AutoMine", "Mines the targeted block; Smart waits for a harvesting tool, Continuous also allows hand mining."));
 
     private Lang() {
     }

@@ -6,11 +6,15 @@ import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.client.multiplayer.ClientLevel;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.Set;
 
@@ -28,6 +32,8 @@ public class AutoEat extends Module {
 
     private boolean eating;
     private int previousSlot = -1;
+    private int foodSlot = -1;
+    private ClientLevel eatingLevel;
 
     public AutoEat() {
         super("AutoEat", "自动进食", "饥饿值过低时自动吃快捷栏中的食物。", Category.Player);
@@ -35,9 +41,10 @@ public class AutoEat extends Module {
         addSetting(safeFoodOnly);
     }
 
-    @EventHandler
+    @EventHandler(priority = 200)
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null) {
+        if (mc.player == null || mc.gameMode == null || !mc.player.isAlive() || mc.player.isSpectator()
+                || eating && mc.level != eatingLevel) {
             stopEating();
             return;
         }
@@ -45,7 +52,7 @@ public class AutoEat extends Module {
         boolean needFood = mc.player.getFoodData().getFoodLevel() <= hunger.get();
 
         if (eating) {
-            if (!needFood || mc.screen != null) {
+            if (!needFood || mc.screen != null || mc.player.getInventory().selected != foodSlot) {
                 stopEating();
                 return;
             }
@@ -56,17 +63,20 @@ public class AutoEat extends Module {
                     stopEating();
                     return;
                 }
-                mc.player.getInventory().selected = slot;
+                HotbarSelection.selectSlot(mc, slot);
+                foodSlot = slot;
             }
             mc.options.keyUse.setDown(true);
-        } else if (needFood && mc.screen == null) {
+        } else if (needFood && mc.screen == null && !mc.player.isUsingItem() && !mc.options.keyUse.isDown()) {
             int slot = findFoodSlot();
             if (slot == -1) {
                 return;
             }
             previousSlot = mc.player.getInventory().selected;
             eating = true;
-            mc.player.getInventory().selected = slot;
+            eatingLevel = mc.level;
+            foodSlot = slot;
+            HotbarSelection.selectSlot(mc, slot);
             mc.options.keyUse.setDown(true);
         }
     }
@@ -76,11 +86,32 @@ public class AutoEat extends Module {
             return;
         }
         eating = false;
-        mc.options.keyUse.setDown(false);
-        if (previousSlot != -1 && mc.player != null) {
-            mc.player.getInventory().selected = previousSlot;
+        mc.options.keyUse.setDown(physicalUseHeld());
+        if (previousSlot != -1 && mc.player != null && mc.level == eatingLevel
+                && mc.player.getInventory().selected == foodSlot) {
+            HotbarSelection.selectSlot(mc, previousSlot);
         }
         previousSlot = -1;
+        foodSlot = -1;
+        eatingLevel = null;
+    }
+
+    private boolean physicalUseHeld() {
+        if (mc.screen != null || !mc.isWindowActive()) return false;
+        var key = InputConstants.getKey(mc.options.keyUse.saveString());
+        long window = mc.getWindow().getWindow();
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+        }
+        if (key.getType() == InputConstants.Type.KEYSYM && key.getValue() >= 0) {
+            return InputConstants.isKeyDown(window, key.getValue());
+        }
+        if (key.getType() == InputConstants.Type.SCANCODE) {
+            for (int code = GLFW.GLFW_KEY_SPACE; code <= GLFW.GLFW_KEY_LAST; code++) {
+                if (GLFW.glfwGetKeyScancode(code) == key.getValue() && InputConstants.isKeyDown(window, code)) return true;
+            }
+        }
+        return false;
     }
 
     @Override

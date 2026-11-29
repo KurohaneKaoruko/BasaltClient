@@ -2,8 +2,10 @@ package mc.basalt.client.system.modules.combat;
 
 import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
+import mc.basalt.client.event.events.PacketEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
+import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
@@ -11,7 +13,17 @@ import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.horse.Llama;
+import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.animal.Panda;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.AxeItem;
@@ -21,6 +33,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 
 public class Killaura extends Module {
@@ -37,6 +52,7 @@ public class Killaura extends Module {
     private final BooleanSetting players = new BooleanSetting("攻击玩家", true);
     private final BooleanSetting mobs = new BooleanSetting("攻击怪物", true);
     private final BooleanSetting animals = new BooleanSetting("攻击动物", false);
+    private final BooleanSetting neutralMobs = new BooleanSetting("攻击中立生物", false);
     private final BooleanSetting ignoreNamed = new BooleanSetting("忽略命名实体", false);
     private final BooleanSetting ignoreTamed = new BooleanSetting("忽略驯服的", false);
     private final BooleanSetting ignorePassive = new BooleanSetting("忽略被动怪物", true);
@@ -54,12 +70,16 @@ public class Killaura extends Module {
     private int switchTimer;
     private int previousSlot = -1;
     private boolean swapped;
+    private int lastAutoSlot = -1;
+    private boolean engaged;
+    private ClientLevel combatLevel;
+    private volatile long lastPacketNanos;
 
     public Killaura() {
-        super("Killaura", "杀戮光环", "自动攻击周围实体，支持多种模式与精细过滤。", Category.Combat);
+        super("Killaura", "杀戮光环", "自动攻击允许的周围目标，默认跳过中立生物。", Category.Combat);
         addSetting(rotation); addSetting(priority); addSetting(weapon); addSetting(weaponPriority); addSetting(shieldMode);
         addSetting(range); addSetting(wallsRange); addSetting(fov);
-        addSetting(players); addSetting(mobs); addSetting(animals);
+        addSetting(players); addSetting(mobs); addSetting(animals); addSetting(neutralMobs);
         addSetting(ignoreNamed); addSetting(ignoreTamed); addSetting(ignorePassive);
         addSetting(onlyOnClick); addSetting(onlyOnLook);
         addSetting(autoSwitch); addSetting(swapBack);
@@ -72,6 +92,10 @@ public class Killaura extends Module {
         super.onEnable();
         previousSlot = -1;
         swapped = false;
+        lastAutoSlot = -1;
+        engaged = false;
+        combatLevel = mc.level;
+        lastPacketNanos = System.nanoTime();
         hitTimer = 0;
         switchTimer = 0;
     }
@@ -82,11 +106,33 @@ public class Killaura extends Module {
         stopAttacking();
     }
 
+    public static boolean isCombatActive() {
+        var module = Modules.get().getByName("Killaura");
+        return module instanceof Killaura aura && aura.isEnabled() && aura.engaged;
+    }
+
     @EventHandler
+    public void onPacket(PacketEvent.Receive event) {
+        lastPacketNanos = System.nanoTime();
+    }
+
+    @EventHandler(priority = 100)
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
-        if (!mc.player.isAlive()) { stopAttacking(); return; }
+        if (mc.player == null || mc.level == null || mc.gameMode == null || combatLevel != mc.level) {
+            previousSlot = -1;
+            swapped = false;
+            lastAutoSlot = -1;
+            engaged = false;
+            combatLevel = mc.level;
+            hitTimer = 0;
+            switchTimer = 0;
+            return;
+        }
+        if (mc.screen != null || !mc.player.isAlive() || mc.player.isSpectator()) { stopAttacking(); return; }
+        // 自动换武器时先让进食、拉弓和其他使用动作完成，避免抢走正在使用的物品。
+        if (autoSwitch.get() && (mc.player.isUsingItem() || mc.options.keyUse.isDown())) { stopAttacking(); return; }
         if (pauseOnUse.get() && (mc.player.isUsingItem() || mc.gameMode.isDestroying())) { stopAttacking(); return; }
+        if (pauseOnLag.get() && !mc.hasSingleplayerServer() && System.nanoTime() - lastPacketNanos > 1_500_000_000L) { stopAttacking(); return; }
         if (onlyOnClick.get() && !mc.options.keyAttack.isDown()) { stopAttacking(); return; }
 
         LivingEntity target = findTarget();
@@ -95,18 +141,21 @@ public class Killaura extends Module {
         // 自动切换武器
         if (autoSwitch.get()) {
             int weaponSlot = findWeapon(target);
-            if (weaponSlot != -1 && mc.player.getInventory().selected != weaponSlot) {
-                if (!swapped) {
+            if (weaponSlot == -1) { stopAttacking(); return; }
+            if (mc.player.getInventory().selected != weaponSlot) {
+                if (!swapped || mc.player.getInventory().selected != lastAutoSlot) {
                     previousSlot = mc.player.getInventory().selected;
                     swapped = true;
                 }
                 HotbarSelection.selectSlot(mc, weaponSlot);
+                lastAutoSlot = weaponSlot;
                 switchTimer = 1;
             }
         }
 
         // 武器检查
         if (!acceptableWeapon(mc.player.getMainHandItem())) { stopAttacking(); return; }
+        engaged = true;
 
         boolean ready = delayCheck();
         // 冷却检查每 tick 仅执行一次，避免旋转模式消耗切换延迟后立即使用旧武器属性攻击。
@@ -120,6 +169,10 @@ public class Killaura extends Module {
     }
 
     private LivingEntity findTarget() {
+        if (onlyOnLook.get()) {
+            return mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity living
+                    && entityCheck(living) ? living : null;
+        }
         LivingEntity best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
 
@@ -145,7 +198,7 @@ public class Killaura extends Module {
     }
 
     private boolean entityCheck(LivingEntity entity) {
-        if (entity == mc.player || !entity.isAlive() || entity.isDeadOrDying()) return false;
+        if (entity == mc.player || !entity.isAlive() || entity.isDeadOrDying() || entity.isSpectator()) return false;
 
         // 距离检查（使用 AABB 最近点）
         AABB box = entity.getBoundingBox();
@@ -170,14 +223,36 @@ public class Killaura extends Module {
         } else {
             return false;
         }
+        if (isNeutralMob(entity) && !neutralMobs.get()) return false;
 
         // 穿墙检查
         if (!canSee(entity) && mc.player.distanceToSqr(entity) > wallsRange.get() * wallsRange.get()) return false;
 
         // 杂项过滤
         if (ignoreNamed.get() && entity.hasCustomName()) return false;
+        if (ignoreTamed.get() && (entity instanceof TamableAnimal animal && animal.isTame()
+                || entity instanceof AbstractHorse horse && horse.isTamed())) return false;
+        if (ignorePassive.get() && isPassiveNeutral(entity)) return false;
 
         return true;
+    }
+
+    private static boolean isNeutralMob(LivingEntity entity) {
+        // 这些生物没有统一实现 NeutralMob；按完整家族过滤，包含洞穴蜘蛛和行商羊驼。
+        return entity instanceof NeutralMob || entity instanceof Piglin || entity instanceof Spider
+                || entity instanceof Goat || entity instanceof Panda || entity instanceof Llama;
+    }
+
+    private boolean isPassiveNeutral(LivingEntity entity) {
+        if (!isNeutralMob(entity)) return false;
+        if (entity instanceof Mob mob && mob.getTarget() != null) return mob.getTarget() != mc.player;
+        if (entity instanceof NeutralMob neutral && neutral.getPersistentAngerTarget() != null) {
+            return !neutral.getPersistentAngerTarget().equals(mc.player.getUUID());
+        }
+        // AI 目标及部分怒气字段不同步到客户端，使用原版同步的攻击姿态和怒气状态。
+        return !(entity instanceof Mob mob && mob.isAggressive())
+                && !(entity instanceof NeutralMob neutral && neutral.isAngry())
+                && !(entity instanceof EnderMan enderman && enderman.isCreepy());
     }
 
     private boolean canSee(LivingEntity target) {
@@ -196,9 +271,8 @@ public class Killaura extends Module {
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0f;
         float pitch = (float) -Math.toDegrees(Math.atan2(dy, horizontal));
-        float yawDiff = Math.abs(yaw - mc.player.getYRot());
+        float yawDiff = Math.abs(Mth.wrapDegrees(yaw - mc.player.getYRot()));
         float pitchDiff = Math.abs(pitch - mc.player.getXRot());
-        yawDiff = Math.min(yawDiff, 360 - yawDiff);
         return Math.sqrt(yawDiff * yawDiff + pitchDiff * pitchDiff);
     }
 
@@ -210,7 +284,7 @@ public class Killaura extends Module {
             return true;
         }
 
-        return mc.player.getAttackStrengthScale(0.5f) >= 1.0f;
+        return !autoDelay.get() || mc.player.getAttackStrengthScale(0.5f) >= 1.0f;
     }
 
     private void attack(LivingEntity target) {
@@ -221,11 +295,16 @@ public class Killaura extends Module {
     }
 
     private void stopAttacking() {
-        if (swapBack.get() && swapped && previousSlot >= 0 && mc.player != null) {
+        if (swapBack.get() && swapped && previousSlot >= 0 && mc.player != null && mc.level == combatLevel
+                && mc.player.getInventory().selected == lastAutoSlot) {
             HotbarSelection.selectSlot(mc, previousSlot);
         }
         swapped = false;
         previousSlot = -1;
+        lastAutoSlot = -1;
+        engaged = false;
+        hitTimer = 0;
+        switchTimer = 0;
     }
 
     private void lookAt(LivingEntity target) {
