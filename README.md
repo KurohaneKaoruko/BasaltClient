@@ -2,8 +2,8 @@
 
 一个 Minecraft Java 版的客户端辅助 MOD，同时支持 **Fabric** 与 **NeoForge** 加载器。
 
-- **游戏版本**: Minecraft 1.21.1
-- **加载器**: Fabric Loader 0.16.14+ / NeoForge 21.1.x
+- **游戏版本**: Minecraft 1.21.4（`main`）
+- **加载器**: Fabric Loader 0.16.14+ / NeoForge 21.4.x
 - **Java**: 21+
 
 ## 项目结构（多加载器单仓库）
@@ -33,6 +33,16 @@ neoforge/  NeoForge 模块（ModDevGradle 构建，@Mod 入口 + neoforge.mods.t
 ./gradlew :neoforge:runClient
 ```
 
+Windows PowerShell 中使用 `./gradlew.bat` 替代 `./gradlew`。
+
+`build` 会分别编译、打包 Fabric 与 NeoForge，并在两个加载器的类路径上执行共享回归检查。也可以单独运行：
+
+```bash
+./gradlew :fabric:regressionTest :neoforge:regressionTest
+```
+
+回归检查不启动游戏窗口，也不需要额外测试依赖；覆盖配置文件读写、预设切换与按键恢复、参数校验、事件订阅、Fn / 未知键码过滤和 HUD 锚点。
+
 ## 使用
 
 | 操作 | 说明 |
@@ -47,11 +57,11 @@ neoforge/  NeoForge 模块（ModDevGradle 构建，@Mod 入口 + neoforge.mods.t
 | `.theme` | 打开主题设置 |
 | `.preset save/load/list/delete <名称>` | 配置预设（不同场景快速切换） |
 
-ClickGUI 内：**左键** 开关模块，**右键** 打开设置，**中键** 直接绑定按键，**彩** 打开主题设置，**预** 循环切换预设，直接打字即可搜索。
+ClickGUI 内：**左键** 开关模块，**右键** 打开设置，**中键** 进入按键绑定，**主题** 打开主题设置，**预设** 打开预设管理面板。点击搜索框输入模块名称即可搜索。绑定模式同时支持键盘和鼠标，`ESC` / `Delete` 清除绑定。
 
 ## 个性化主题
 
-`.theme` 或 ClickGUI 搜索栏旁的"彩"按钮打开：
+`.theme` 或 ClickGUI 搜索栏旁的"主题"按钮打开：
 
 - **主色调**：RGB 滑条自由取色 + 12 种预设色板
 - **彩虹模式**：主色随时间循环渐变，可调速度
@@ -62,7 +72,7 @@ ClickGUI 内：**左键** 开关模块，**右键** 打开设置，**中键** �
 
 ## 配置预设
 
-为不同场景保存整套配置（模块开关 + 参数），一键切换：
+为不同场景保存整套模块配置（开关 + 按键 + 参数），一键切换：
 
 ```text
 .preset save pvp      # 将当前配置保存为 "pvp" 预设
@@ -72,7 +82,7 @@ ClickGUI 内：**左键** 开关模块，**右键** 打开设置，**中键** �
 .preset delete pvp    # 删除
 ```
 
-ClickGUI 中的"预"按钮可循环切换预设。预设文件位于 `.minecraft/basalt/presets/`。
+ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键或点击行末的删除按钮删除。预设文件位于 `.minecraft/basalt/presets/`，支持中文名称。修改模块开关、按键或参数后会清除"当前预设"标记；旧预设若未包含按键，会保留现有绑定。加载时先校验完整预设，再恢复参数和按键，最后启用模块；内容无效的预设不会部分应用。
 
 ## 功能列表
 
@@ -118,13 +128,27 @@ ClickGUI 中的"预"按钮可循环切换预设。预设文件位于 `.minecraft
 - **Timer** 变速齿轮 — 改变游戏运行速度
 - **AntiAFK** 防挂机 — 定时动作避免被踢
 
+### World（世界）
+- **AutoShear** 自动剪羊毛
+- **AutoDoor** 自动开关门
+- **AutoMount** 自动骑乘
+- **AutoNametag** 自动使用命名牌
+- **Nuker** 范围挖掘
+- **LiquidFiller** 填充液体
+- **BonemealAura** 自动施肥
+- **AutoFish** 自动钓鱼
+- **StashFinder** 搜索容器聚集区域
+- **AutoReplant** 自动补种
+
 ### HUD
 - 水印 / 模块列表 / 坐标与 FPS / 护甲状态，锚点定位分辨率自适应，可拖拽并持久化
 - 右下角弹出通知（模块开关、命令反馈）
 
 ## 配置
 
-配置保存在 `.minecraft/basalt/config.json`（两种加载器共用同一位置与格式），包含模块开关、按键、设置与 HUD 布局，退出游戏自动保存。
+配置保存在 `.minecraft/basalt/config.json`（两种加载器共用同一位置与格式），包含模块开关、按键、设置、主题与 HUD 布局。游戏内开关模块、退出设置界面和退出游戏时会保存，并每 600 tick 自动保存一次。
+
+配置和预设统一使用 UTF-8，先完整写入同目录临时文件，再替换原文件，避免写入中断留下半个 JSON。配置语法损坏时会保留 `config.json.broken-<时间戳>` 副本并使用默认配置启动；无效的单个字段会被跳过并记录日志。如果损坏配置无法备份，本次运行会停止写入配置以保留原件。
 
 ## 多版本开发约定
 

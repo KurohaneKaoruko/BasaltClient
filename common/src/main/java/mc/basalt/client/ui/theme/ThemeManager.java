@@ -85,6 +85,9 @@ public final class ThemeManager {
     }
 
     public void setRainbowSpeed(float rainbowSpeed) {
+        if (!Float.isFinite(rainbowSpeed)) {
+            throw new IllegalArgumentException("Rainbow speed must be finite");
+        }
         this.rainbowSpeed = Math.max(0.1f, Math.min(5.0f, rainbowSpeed));
     }
 
@@ -93,7 +96,7 @@ public final class ThemeManager {
     }
 
     public void setListMode(int listMode) {
-        this.listMode = listMode;
+        this.listMode = Math.max(LIST_ACCENT, Math.min(LIST_RAINBOW, listMode));
     }
 
     public boolean isHudBackgroundEnabled() {
@@ -109,6 +112,9 @@ public final class ThemeManager {
     }
 
     public void setHudBackgroundAlpha(float hudBackgroundAlpha) {
+        if (!Float.isFinite(hudBackgroundAlpha)) {
+            throw new IllegalArgumentException("HUD background alpha must be finite");
+        }
         this.hudBackgroundAlpha = Math.max(0f, Math.min(1f, hudBackgroundAlpha));
     }
 
@@ -117,6 +123,9 @@ public final class ThemeManager {
     }
 
     public void setLanguage(String language) {
+        if (!"zh".equals(language) && !"en".equals(language)) {
+            throw new IllegalArgumentException("Unsupported language: " + language);
+        }
         this.language = language;
     }
 }

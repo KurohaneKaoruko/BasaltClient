@@ -1,73 +1,45 @@
 package mc.basalt.client.system.config;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
-import mc.basalt.client.system.settings.BooleanSetting;
-import mc.basalt.client.system.settings.DoubleSetting;
-import mc.basalt.client.system.settings.ModeSetting;
-import mc.basalt.client.system.settings.Setting;
 import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.hud.HudManager;
 import mc.basalt.client.ui.theme.ThemeManager;
 
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.Consumer;
 
 public class ConfigManager {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static boolean savingBlocked;
 
     /** 通过 Platform 抽象获取游戏目录（Fabric / NeoForge 通用）。 */
-    private static File configFile() {
-        return new File(BasaltClient.PLATFORM.getGameDir().toFile(), "basalt/config.json");
+    private static Path configFile() {
+        return BasaltClient.PLATFORM.getGameDir().resolve("basalt/config.json");
     }
 
     public static void save() {
-        JsonObject json = new JsonObject();
-        JsonObject modulesJson = new JsonObject();
-
-        for (Module module : Modules.get().getAll()) {
-            JsonObject moduleJson = new JsonObject();
-            moduleJson.addProperty("enabled", module.isEnabled());
-            moduleJson.addProperty("key", module.getKey());
-            
-            JsonObject settingsJson = new JsonObject();
-            for (Setting<?> setting : module.getSettings()) {
-                if (setting instanceof BooleanSetting) {
-                    settingsJson.addProperty(setting.getName(), ((BooleanSetting) setting).get());
-                } else if (setting instanceof DoubleSetting) {
-                    settingsJson.addProperty(setting.getName(), ((DoubleSetting) setting).get());
-                } else if (setting instanceof ModeSetting) {
-                    settingsJson.addProperty(setting.getName(), ((ModeSetting) setting).get());
-                }
-            }
-            moduleJson.add("settings", settingsJson);
-            
-            modulesJson.add(module.getName(), moduleJson);
+        if (BasaltClient.PLATFORM == null || !Modules.initialized() || Module.batchApplying || savingBlocked) {
+            return;
         }
+        JsonObject json = new JsonObject();
+        json.add("modules", ModuleConfig.capture());
 
-        json.add("modules", modulesJson);
-
-        // 主题设置
+        ThemeManager theme = ThemeManager.get();
         JsonObject themeJson = new JsonObject();
-        themeJson.addProperty("accentColor", Integer.toHexString(ThemeManager.get().getAccentColor()));
-        themeJson.addProperty("rainbow", ThemeManager.get().isRainbow());
-        themeJson.addProperty("rainbowSpeed", ThemeManager.get().getRainbowSpeed());
-        themeJson.addProperty("listMode", ThemeManager.get().getListMode());
-        themeJson.addProperty("hudBackground", ThemeManager.get().isHudBackgroundEnabled());
-        themeJson.addProperty("hudBackgroundAlpha", ThemeManager.get().getHudBackgroundAlpha());
-        themeJson.addProperty("language", ThemeManager.get().getLanguage());
+        themeJson.addProperty("accentColor", Integer.toHexString(theme.getAccentColor()));
+        themeJson.addProperty("rainbow", theme.isRainbow());
+        themeJson.addProperty("rainbowSpeed", theme.getRainbowSpeed());
+        themeJson.addProperty("listMode", theme.getListMode());
+        themeJson.addProperty("hudBackground", theme.isHudBackgroundEnabled());
+        themeJson.addProperty("hudBackgroundAlpha", theme.getHudBackgroundAlpha());
+        themeJson.addProperty("language", theme.getLanguage());
         json.add("theme", themeJson);
 
-        // HUD 布局（锚点 + 偏移，分辨率无关）
         JsonObject hudJson = new JsonObject();
         for (HudElement element : HudManager.get().getElements()) {
             JsonObject elementJson = new JsonObject();
@@ -80,114 +52,88 @@ public class ConfigManager {
         json.add("hud", hudJson);
 
         try {
-            if (!configFile().getParentFile().exists()) {
-                configFile().getParentFile().mkdirs();
-            }
-            try (FileWriter writer = new FileWriter(configFile())) {
-                GSON.toJson(json, writer);
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
+            JsonFileStore.write(configFile(), json);
+        } catch (IOException | RuntimeException e) {
+            BasaltClient.LOG.error("Failed to save configuration to {}", configFile(), e);
         }
     }
 
     public static void load() {
-        if (!configFile().exists()) return;
+        if (BasaltClient.PLATFORM == null || !Modules.initialized()) {
+            return;
+        }
+        load(configFile());
+    }
 
-        try (FileReader reader = new FileReader(configFile())) {
-            JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+    static void load(Path file) {
+        savingBlocked = false;
+        if (Files.notExists(file)) {
+            return;
+        }
 
-            if (json.has("modules")) {
-                JsonObject modulesJson = json.getAsJsonObject("modules");
-                for (Module module : Modules.get().getAll()) {
-                    if (modulesJson.has(module.getName())) {
-                        JsonObject moduleJson = modulesJson.getAsJsonObject(module.getName());
-                        
-                        boolean shouldEnable = moduleJson.has("enabled") && moduleJson.get("enabled").getAsBoolean();
-                        module.setEnabled(shouldEnable);
-                        
-                        // Load Keybind
-                        if (moduleJson.has("key")) {
-                            module.setKey(moduleJson.get("key").getAsInt());
-                        }
-                        
-                        // Load Settings
-                        if (moduleJson.has("settings")) {
-                            JsonObject settingsJson = moduleJson.getAsJsonObject("settings");
-                            for (Setting<?> setting : module.getSettings()) {
-                                if (settingsJson.has(setting.getName())) {
-                                    JsonElement value = settingsJson.get(setting.getName());
-                                    try {
-                                        if (setting instanceof BooleanSetting) {
-                                            ((BooleanSetting) setting).set(value.getAsBoolean());
-                                        } else if (setting instanceof DoubleSetting) {
-                                            ((DoubleSetting) setting).set(value.getAsDouble());
-                                        } else if (setting instanceof ModeSetting) {
-                                            ((ModeSetting) setting).set(value.getAsString());
-                                        }
-                                    } catch (Exception ignored) {
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 主题设置
-            if (json.has("theme")) {
-                try {
-                    JsonObject themeJson = json.getAsJsonObject("theme");
-                    if (themeJson.has("accentColor")) {
-                        ThemeManager.get().setAccentColor((int) (0xFF000000L | Long.parseLong(themeJson.get("accentColor").getAsString(), 16)));
-                    }
-                    if (themeJson.has("rainbow")) {
-                        ThemeManager.get().setRainbow(themeJson.get("rainbow").getAsBoolean());
-                    }
-                    if (themeJson.has("rainbowSpeed")) {
-                        ThemeManager.get().setRainbowSpeed(themeJson.get("rainbowSpeed").getAsFloat());
-                    }
-                    if (themeJson.has("listMode")) {
-                        ThemeManager.get().setListMode(themeJson.get("listMode").getAsInt());
-                    }
-                    if (themeJson.has("hudBackground")) {
-                        ThemeManager.get().setHudBackgroundEnabled(themeJson.get("hudBackground").getAsBoolean());
-                    }
-                    if (themeJson.has("language")) {
-                        ThemeManager.get().setLanguage(themeJson.get("language").getAsString());
-                    }
-                    if (themeJson.has("hudBackgroundAlpha")) {
-                        ThemeManager.get().setHudBackgroundAlpha(themeJson.get("hudBackgroundAlpha").getAsFloat());
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-
-            // HUD 布局（锚点 + 偏移）
-            if (json.has("hud")) {
-                JsonObject hudJson = json.getAsJsonObject("hud");
-                for (HudElement element : HudManager.get().getElements()) {
-                    if (!hudJson.has(element.getName())) {
-                        continue;
-                    }
-                    try {
-                        JsonObject elementJson = hudJson.getAsJsonObject(element.getName());
-                        if (elementJson.has("anchor")) {
-                            element.setAnchor(HudElement.Anchor.valueOf(elementJson.get("anchor").getAsString()));
-                        }
-                        if (elementJson.has("offsetX") && elementJson.has("offsetY")) {
-                            element.setOffsetX(elementJson.get("offsetX").getAsInt());
-                            element.setOffsetY(elementJson.get("offsetY").getAsInt());
-                        }
-                        if (elementJson.has("enabled")) {
-                            element.setEnabled(elementJson.get("enabled").getAsBoolean());
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
+        JsonObject json;
+        try {
+            json = JsonFileStore.read(file);
         } catch (IOException e) {
-            e.printStackTrace();
+            BasaltClient.LOG.error("Failed to load configuration from {}", file, e);
+            preserveInvalidConfig(file);
+            return;
+        }
+
+        boolean wasBatchApplying = Module.batchApplying;
+        Module.batchApplying = true;
+        try {
+            read(json, "modules", value -> ModuleConfig.loadConfig(ConfigValues.object(value)));
+            read(json, "theme", value -> loadTheme(ConfigValues.object(value)));
+            read(json, "hud", value -> loadHud(ConfigValues.object(value)));
+        } finally {
+            Module.batchApplying = wasBatchApplying;
+        }
+    }
+
+    private static void preserveInvalidConfig(Path file) {
+        Path backup = file.resolveSibling("config.json.broken-" + System.currentTimeMillis());
+        try {
+            Files.copy(file, backup);
+            BasaltClient.LOG.warn("Preserved unreadable configuration at {}", backup);
+        } catch (IOException e) {
+            // 无法保留原件时，不能让自动保存覆盖它。
+            savingBlocked = true;
+            BasaltClient.LOG.error("Cannot back up configuration; automatic saving is disabled for this session", e);
+        }
+    }
+
+    private static void loadTheme(JsonObject json) {
+        ThemeManager theme = ThemeManager.get();
+        read(json, "accentColor", value -> theme.setAccentColor((int) Long.parseUnsignedLong(ConfigValues.string(value), 16)));
+        read(json, "rainbow", value -> theme.setRainbow(ConfigValues.bool(value)));
+        read(json, "rainbowSpeed", value -> theme.setRainbowSpeed((float) ConfigValues.number(value)));
+        read(json, "listMode", value -> theme.setListMode(ConfigValues.integer(value)));
+        read(json, "hudBackground", value -> theme.setHudBackgroundEnabled(ConfigValues.bool(value)));
+        read(json, "hudBackgroundAlpha", value -> theme.setHudBackgroundAlpha((float) ConfigValues.number(value)));
+        read(json, "language", value -> theme.setLanguage(ConfigValues.string(value)));
+    }
+
+    private static void loadHud(JsonObject json) {
+        for (HudElement element : HudManager.get().getElements()) {
+            read(json, element.getName(), value -> {
+                JsonObject state = ConfigValues.object(value);
+                read(state, "anchor", anchor -> element.setAnchor(HudElement.Anchor.valueOf(ConfigValues.string(anchor))));
+                read(state, "offsetX", offset -> element.setOffsetX(ConfigValues.integer(offset)));
+                read(state, "offsetY", offset -> element.setOffsetY(ConfigValues.integer(offset)));
+                read(state, "enabled", enabled -> element.setEnabled(ConfigValues.bool(enabled)));
+            });
+        }
+    }
+
+    private static void read(JsonObject json, String name, Consumer<JsonElement> apply) {
+        if (!json.has(name)) {
+            return;
+        }
+        try {
+            apply.accept(json.get(name));
+        } catch (RuntimeException e) {
+            BasaltClient.LOG.warn("Ignoring invalid configuration entry: {}", name, e);
         }
     }
 }

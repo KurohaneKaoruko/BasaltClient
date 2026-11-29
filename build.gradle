@@ -19,4 +19,27 @@ subprojects {
 		it.options.encoding = 'UTF-8'
 		it.options.release = 21
 	}
+
+	sourceSets.test.java.srcDir(rootProject.file('common/src/test/java'))
+
+	// 无需新增测试依赖：两种加载器分别在自己的运行时类路径验证共享逻辑。
+	tasks.register('regressionTest', JavaExec) {
+		group = 'verification'
+		description = 'Run shared configuration, event and HUD regression checks'
+		dependsOn tasks.named('testClasses')
+		classpath = sourceSets.test.runtimeClasspath
+		mainClass = 'mc.basalt.client.system.config.RegressionTests'
+		javaLauncher = javaToolchains.launcherFor {
+			languageVersion = JavaLanguageVersion.of(21)
+		}
+		workingDir layout.buildDirectory.dir('regressionTest')
+		doFirst {
+			workingDir.mkdirs()
+		}
+		jvmArgs '-Djava.awt.headless=true'
+	}
+
+	tasks.named('check') {
+		dependsOn tasks.named('regressionTest')
+	}
 }

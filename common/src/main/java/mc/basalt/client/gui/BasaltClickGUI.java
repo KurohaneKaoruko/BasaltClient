@@ -8,7 +8,6 @@ import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.ui.theme.Lang;
-import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;

@@ -33,6 +33,9 @@ public class DoubleSetting extends Setting<Double> {
 
     @Override
     public void set(Double newValue) {
+        if (newValue == null || !Double.isFinite(newValue)) {
+            throw new IllegalArgumentException("Setting value must be finite");
+        }
         double clamped = Math.max(min, Math.min(max, newValue));
         if (increment > 0) {
             clamped = Math.round(clamped / increment) * increment;

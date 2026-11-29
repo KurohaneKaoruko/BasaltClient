@@ -60,10 +60,11 @@ public class CommandManager {
     }
 
     public void run(String message) {
-        String[] args = message.substring(PREFIX.length()).split(" ");
-        if (args.length == 0) {
+        String input = message.substring(PREFIX.length()).strip();
+        if (input.isEmpty()) {
             return;
         }
+        String[] args = input.split("\\s+");
 
         String commandName = args[0];
         for (Command command : commands) {

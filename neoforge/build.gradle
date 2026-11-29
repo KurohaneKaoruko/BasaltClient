@@ -21,6 +21,7 @@ sourceSets {
 
 neoForge {
 	version = project.neoforge_version
+	addModdingDependenciesTo sourceSets.test
 
 	// 显式声明 dev 模块的源集（common 通过 srcDirs 并入 main），
 	// 否则 mixin 类不在 mod 类加载器可见范围

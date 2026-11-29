@@ -101,6 +101,7 @@ public class PresetScreen extends Screen {
 
         int x = windowX + (windowWidth - CONTENT_WIDTH) / 2;
         List<String> presets = PresetManager.list();
+        scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll(presets));
         String active = PresetManager.getActivePreset();
 
         // 预设列表（裁剪，防止溢出）
@@ -114,7 +115,8 @@ public class PresetScreen extends Screen {
             int ry = rowY(i);
             String name = presets.get(i);
             boolean isActive = name.equals(active);
-            boolean hover = mouseX >= x && mouseX <= x + CONTENT_WIDTH && mouseY >= ry && mouseY <= ry + ROW_HEIGHT;
+            boolean hover = mouseY >= listTop() && mouseY < listBottom()
+                    && mouseX >= x && mouseX <= x + CONTENT_WIDTH && mouseY >= ry && mouseY <= ry + ROW_HEIGHT;
             boolean hoverDelete = hoverDelete(name, presets, mouseX, mouseY, x);
 
             context.fill(x, ry, x + CONTENT_WIDTH, ry + ROW_HEIGHT, hover ? ROW_BG_HOVER : ROW_BG);
@@ -172,19 +174,26 @@ public class PresetScreen extends Screen {
         // 预设行 / 删除
         for (int i = 0; i < presets.size(); i++) {
             int ry = rowY(i);
-            if (mouseX >= x && mouseX <= x + CONTENT_WIDTH && mouseY >= ry && mouseY <= ry + ROW_HEIGHT) {
+            if (mouseY >= listTop() && mouseY < listBottom()
+                    && mouseX >= x && mouseX <= x + CONTENT_WIDTH && mouseY >= ry && mouseY <= ry + ROW_HEIGHT) {
                 String name = presets.get(i);
                 if (button == 0) {
                     if (hoverDelete(name, presets, mouseX, mouseY, x)) {
                         if (PresetManager.delete(name)) {
                             NotificationManager.info(Lang.get("预设", "Preset"), Lang.get("已删除: ", "Deleted: ") + name);
+                        } else {
+                            showFailure();
                         }
                     } else if (PresetManager.apply(name)) {
                         NotificationManager.success(Lang.get("预设", "Preset"), Lang.get("已切换: ", "Switched: ") + name);
+                    } else {
+                        showFailure();
                     }
                 } else if (button == 1) {
                     if (PresetManager.delete(name)) {
                         NotificationManager.info(Lang.get("预设", "Preset"), Lang.get("已删除: ", "Deleted: ") + name);
+                    } else {
+                        showFailure();
                     }
                 }
                 return true;
@@ -203,7 +212,14 @@ public class PresetScreen extends Screen {
         if (PresetManager.save(name)) {
             NotificationManager.success(Lang.get("预设", "Preset"), Lang.get("已保存: ", "Saved: ") + name);
             nameBox.setValue("");
+        } else {
+            showFailure();
         }
+    }
+
+    private void showFailure() {
+        NotificationManager.warn(Lang.get("预设", "Preset"),
+                Lang.get("操作失败，请检查文件或查看日志", "Operation failed; check the file or logs"));
     }
 
     @Override
@@ -219,6 +235,9 @@ public class PresetScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (mouseX < windowX || mouseX >= windowX + windowWidth || mouseY < listTop() || mouseY >= listBottom()) {
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        }
         List<String> presets = PresetManager.list();
         int max = maxScroll(presets);
         if (max > 0) {

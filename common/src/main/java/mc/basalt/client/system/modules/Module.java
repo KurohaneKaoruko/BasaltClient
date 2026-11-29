@@ -32,6 +32,7 @@ public abstract class Module {
     }
 
     protected void addSetting(Setting<?> setting) {
+        setting.onChange(PresetManager::invalidateActive);
         settings.add(setting);
     }
 
@@ -55,8 +56,22 @@ public abstract class Module {
             return;
         }
         enabled = true;
-        EventBus.subscribe(this);
-        onEnable();
+        try {
+            EventBus.subscribe(this);
+            onEnable();
+        } catch (RuntimeException failure) {
+            enabled = false;
+            EventBus.unsubscribe(this);
+            try {
+                onDisable();
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+        if (!enabled) {
+            return;
+        }
         if (!batchApplying) {
             NotificationManager.success(Lang.moduleDisplayName(this), Lang.get("已开启", "enabled"));
             PresetManager.invalidateActive();
@@ -115,7 +130,11 @@ public abstract class Module {
     }
 
     public void setKey(int key) {
+        if (this.key == key) {
+            return;
+        }
         this.key = key;
+        PresetManager.invalidateActive();
     }
 
     public boolean isEnabled() {

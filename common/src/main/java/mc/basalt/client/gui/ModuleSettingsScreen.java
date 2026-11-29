@@ -5,7 +5,8 @@ import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.system.settings.Setting;
-import mc.basalt.client.system.config.PresetManager;
+import mc.basalt.client.system.config.ConfigManager;
+import mc.basalt.client.event.events.MouseEvent;
 import mc.basalt.client.ui.theme.Lang;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -297,7 +298,6 @@ public class ModuleSettingsScreen extends Screen {
                     Component.literal(bool.getName() + ": " + (bool.get() ? Lang.get("开", "ON") : Lang.get("关", "OFF"))),
                     btn -> {
                         bool.toggle();
-                        PresetManager.invalidateActive();
                         btn.setMessage(Component.literal(bool.getName() + ": " + (bool.get() ? Lang.get("开", "ON") : Lang.get("关", "OFF"))));
                     });
         }
@@ -306,7 +306,6 @@ public class ModuleSettingsScreen extends Screen {
                     Component.literal(mode.getName() + ": " + mode.get()),
                     btn -> {
                         mode.cycle();
-                        PresetManager.invalidateActive();
                         btn.setMessage(Component.literal(mode.getName() + ": " + mode.get()));
                     });
         }
@@ -336,6 +335,9 @@ public class ModuleSettingsScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (waitingForBind) {
+            if (keyCode == GLFW.GLFW_KEY_UNKNOWN) {
+                return true;
+            }
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_DELETE) {
                 module.setKey(-1);
             } else {
@@ -351,6 +353,23 @@ public class ModuleSettingsScreen extends Screen {
     @Override
     public void onClose() {
         if (this.minecraft != null) this.minecraft.setScreen(parent);
+    }
+
+    @Override
+    public void removed() {
+        ConfigManager.save();
+        super.removed();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (waitingForBind) {
+            module.setKey(MouseEvent.encode(button));
+            waitingForBind = false;
+            updateKeyBindButtonLabel();
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private void updateKeyBindButtonLabel() {
@@ -429,7 +448,6 @@ public class ModuleSettingsScreen extends Screen {
             double pct = Mth.clamp((mx - getX()) / (double) width, 0, 1);
             double range = setting.getMax() - setting.getMin();
             setting.set(setting.getMin() + range * pct);
-            PresetManager.invalidateActive();
         }
 
         @Override protected void updateWidgetNarration(NarrationElementOutput b) {}
