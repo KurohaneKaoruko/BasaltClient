@@ -265,7 +265,8 @@ public final class RegressionTests {
             check(ScaffoldPlacement.isBuildingBlock(new ItemStack(item)), "Accept a solid building block: " + item);
         }
         for (var item : List.of(Items.TORCH, Items.SAND, Items.GRAVEL, Items.TNT, Items.MAGMA_BLOCK,
-                Items.CHEST, Items.OAK_SLAB, Items.WATER_BUCKET, Items.POWDER_SNOW_BUCKET)) {
+                Items.CHEST, Items.OAK_SLAB, Items.WATER_BUCKET, Items.POWDER_SNOW_BUCKET,
+                Items.CRAFTING_TABLE, Items.NOTE_BLOCK, Items.RESPAWN_ANCHOR)) {
             check(!ScaffoldPlacement.isBuildingBlock(new ItemStack(item)), "Skip an unsuitable building item: " + item);
         }
         check(!ScaffoldPlacement.isBuildingBlock(ItemStack.EMPTY), "An empty stack cannot be placed");

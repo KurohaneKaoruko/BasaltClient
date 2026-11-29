@@ -232,6 +232,10 @@ public class BasaltClickGUI extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (key >= 0 && BasaltClient.CLICK_GUI_KEY != null && BasaltClient.CLICK_GUI_KEY.matches(key, scanCode)) {
+            onClose();
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_F && hasControlDown()) {
             setFocused(searchBox);
             searchBox.setFocused(true);

@@ -41,7 +41,7 @@ public final class ScaffoldPlacement {
         }
         Block block = item.getBlock();
         BlockState state = block.defaultBlockState();
-        return !(block instanceof FallingBlock) && !state.hasBlockEntity()
+        return !(block instanceof FallingBlock) && !state.hasBlockEntity() && !opensMenu(block)
                 && block != Blocks.TNT && block != Blocks.MAGMA_BLOCK
                 && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
