@@ -20,9 +20,18 @@ import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.ui.widget.ClickGuiLayout;
 import mc.basalt.client.utils.ScaffoldPlacement;
+import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -59,6 +68,7 @@ public final class RegressionTests {
         hud();
         layout();
         scaffold();
+        hotbarSelection();
         Path directory = Files.createTempDirectory("basalt-regression-");
         try {
             files(directory);
@@ -232,6 +242,51 @@ public final class RegressionTests {
         check(collapsed.panels().get(0).height() == ClickGuiLayout.HEADER, "Collapsed categories have no invisible module rows");
         check(collapsed.panels().get(1).height() > ClickGuiLayout.HEADER, "Empty categories leave room for their search message");
         check(ClickGuiLayout.compute(320, List.of()).height() == 0, "An empty layout does not create a scroll area");
+    }
+
+    private static void hotbarSelection() {
+        for (var item : List.of(Items.BREAD, Items.STICK, Items.COBBLESTONE, Items.BOW, Items.SHIELD)) {
+            check(!HotbarSelection.isWeapon(new ItemStack(item), "全部"), "Automatic weapon selection skips a non-melee item: " + item);
+        }
+        check(!HotbarSelection.isWeapon(ItemStack.EMPTY, "全部"), "Automatic weapon selection skips empty slots");
+        for (var item : List.of(Items.WOODEN_SWORD, Items.DIAMOND_SWORD, Items.NETHERITE_AXE, Items.TRIDENT, Items.MACE)) {
+            check(HotbarSelection.isWeapon(new ItemStack(item), "全部"), "Recognize melee attack attributes: " + item);
+        }
+        check(!HotbarSelection.isWeapon(new ItemStack(Items.NETHERITE_AXE), "仅剑"), "Sword restriction excludes an axe");
+        check(!HotbarSelection.isWeapon(new ItemStack(Items.DIAMOND_SWORD), "仅斧"), "Axe restriction excludes a sword");
+        AttributeInstance damage = new AttributeInstance(Attributes.ATTACK_DAMAGE, ignored -> { });
+        damage.setBaseValue(1);
+        AttributeInstance speed = new AttributeInstance(Attributes.ATTACK_SPEED, ignored -> { });
+        speed.setBaseValue(4);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack axe = new ItemStack(Items.IRON_AXE);
+        check(Math.abs(HotbarSelection.withItem(damage, sword) - 7) < 1.0E-6, "Diamond sword damage includes the player base exactly once");
+        check(Math.abs(HotbarSelection.withItem(speed, sword) - 1.6) < 1.0E-6, "Sword attack speed uses its main-hand modifier");
+        check(Math.abs(HotbarSelection.withItem(damage, axe) - 9) < 1.0E-6, "Axe single-hit damage exceeds sword damage");
+        check(HotbarSelection.withItem(damage, sword) * HotbarSelection.withItem(speed, sword)
+                        > HotbarSelection.withItem(damage, axe) * HotbarSelection.withItem(speed, axe),
+                "Sword sustained damage exceeds the slower axe");
+        check(damage.getValue() == 1 && speed.getValue() == 4, "Scoring candidates never changes the player's attribute snapshot");
+        damage.addTransientModifier(new AttributeModifier(ResourceLocation.fromNamespaceAndPath("basalt", "test_strength"), 3,
+                AttributeModifier.Operation.ADD_VALUE));
+        check(Math.abs(HotbarSelection.withItem(damage, sword) - 10) < 1.0E-6, "Scoring preserves non-weapon attribute bonuses");
+        ItemStack custom = new ItemStack(Items.STICK);
+        custom.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("basalt", "custom_damage"), 20,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND).build());
+        check(HotbarSelection.isWeapon(custom, "全部"), "Custom melee attributes participate in automatic selection");
+        check(HotbarSelection.withItem(damage, custom) == 24, "Custom item damage uses attribute data instead of a material ranking");
+        ItemStack offhand = new ItemStack(Items.STICK);
+        offhand.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("basalt", "offhand_damage"), 100,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.OFFHAND).build());
+        check(!HotbarSelection.isWeapon(offhand, "全部"), "Offhand-only damage does not make a main-hand weapon");
+        check(HotbarSelection.withItem(damage, offhand) == 4, "Scoring excludes offhand-only modifiers");
+        ItemStack harvest = new ItemStack(Items.STICK);
+        harvest.set(DataComponents.TOOL, new Tool(List.of(Tool.Rule.minesAndDrops(List.of(Blocks.DIAMOND_ORE), 6)), 1, 1));
+        check(HotbarSelection.canHarvest(harvest, Blocks.DIAMOND_ORE.defaultBlockState()), "Tool rules determine whether ore drops can be harvested");
+        check(!HotbarSelection.canHarvest(ItemStack.EMPTY, Blocks.DIAMOND_ORE.defaultBlockState()), "A fast unsuitable item must not be treated as a harvesting tool");
+        check(HotbarSelection.canHarvest(ItemStack.EMPTY, Blocks.DIRT.defaultBlockState()), "Blocks without a tool requirement allow hand harvesting");
     }
 
     private static void scaffold() throws Exception {

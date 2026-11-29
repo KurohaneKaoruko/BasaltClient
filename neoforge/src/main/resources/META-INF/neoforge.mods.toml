@@ -13,6 +13,9 @@ authors = "Kaoruko"
 displayURL = "https://github.com/kurohanekaoruko/BasaltClient"
 logoFile = "assets/basalt-client/icon.png"
 
+[[mixins]]
+config = "basalt-client-neoforge.mixins.json"
+
 [[dependencies.basaltclient]]
 modId = "neoforge"
 type = "required"

@@ -7,6 +7,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
+import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,6 +27,7 @@ public class Killaura extends Module {
     private final ModeSetting rotation = new ModeSetting("旋转模式", "始终", "始终", "攻击时", "关闭");
     private final ModeSetting priority = new ModeSetting("目标优先", "最近", "最近", "最低血量", "最近视角", "最远");
     private final ModeSetting weapon = new ModeSetting("武器限制", "全部", "全部", "仅剑", "仅斧");
+    private final ModeSetting weaponPriority = new ModeSetting("武器优先", "持续伤害", "持续伤害", "单次伤害");
     private final ModeSetting shieldMode = new ModeSetting("盾牌处理", "忽略", "忽略", "破坏", "无");
 
     private final DoubleSetting range = new DoubleSetting("距离", 4.5, 1.0, 6.0, 0.1);
@@ -55,7 +57,7 @@ public class Killaura extends Module {
 
     public Killaura() {
         super("Killaura", "杀戮光环", "自动攻击周围实体，支持多种模式与精细过滤。", Category.Combat);
-        addSetting(rotation); addSetting(priority); addSetting(weapon); addSetting(shieldMode);
+        addSetting(rotation); addSetting(priority); addSetting(weapon); addSetting(weaponPriority); addSetting(shieldMode);
         addSetting(range); addSetting(wallsRange); addSetting(fov);
         addSetting(players); addSetting(mobs); addSetting(animals);
         addSetting(ignoreNamed); addSetting(ignoreTamed); addSetting(ignorePassive);
@@ -98,7 +100,7 @@ public class Killaura extends Module {
                     previousSlot = mc.player.getInventory().selected;
                     swapped = true;
                 }
-                mc.player.getInventory().selected = weaponSlot;
+                HotbarSelection.selectSlot(mc, weaponSlot);
                 switchTimer = 1;
             }
         }
@@ -106,12 +108,13 @@ public class Killaura extends Module {
         // 武器检查
         if (!acceptableWeapon(mc.player.getMainHandItem())) { stopAttacking(); return; }
 
-        // 旋转
-        if (rotation.get().equals("始终") || (rotation.get().equals("攻击时") && delayCheck())) {
+        boolean ready = delayCheck();
+        // 冷却检查每 tick 仅执行一次，避免旋转模式消耗切换延迟后立即使用旧武器属性攻击。
+        if (rotation.get().equals("始终") || (rotation.get().equals("攻击时") && ready)) {
             lookAt(target);
         }
 
-        if (delayCheck()) {
+        if (ready) {
             attack(target);
         }
     }
@@ -219,7 +222,7 @@ public class Killaura extends Module {
 
     private void stopAttacking() {
         if (swapBack.get() && swapped && previousSlot >= 0 && mc.player != null) {
-            mc.player.getInventory().selected = previousSlot;
+            HotbarSelection.selectSlot(mc, previousSlot);
         }
         swapped = false;
         previousSlot = -1;
@@ -238,16 +241,7 @@ public class Killaura extends Module {
     }
 
     private int findWeapon(LivingEntity target) {
-        int bestSlot = -1;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getItem(i);
-            if (acceptableWeapon(stack)) {
-                // 盾牌破坏模式优先斧
-                if (shouldShieldBreak(target) && stack.getItem() instanceof AxeItem) return i;
-                if (bestSlot == -1) bestSlot = i;
-            }
-        }
-        return bestSlot;
+        return HotbarSelection.bestWeapon(mc.player, target, weapon.get(), shouldShieldBreak(target), weaponPriority.get().equals("单次伤害"));
     }
 
     private boolean shouldShieldBreak(LivingEntity target) {

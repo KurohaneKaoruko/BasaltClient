@@ -7,8 +7,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import mc.basalt.client.utils.HotbarSelection;
 
 public class AutoMine extends Module {
     private final ModeSetting mode = new ModeSetting("模式", "智能", "智能", "持续");
@@ -42,10 +41,7 @@ public class AutoMine extends Module {
 
         // 自动切工具
         if (switchTool.get()) {
-            int bestSlot = findBestTool(state);
-            if (bestSlot != -1 && mc.player.getInventory().selected != bestSlot) {
-                mc.player.getInventory().selected = bestSlot;
-            }
+            HotbarSelection.selectSlot(mc, HotbarSelection.bestTool(mc.player, state));
         }
 
         // 持续挖掘
@@ -66,18 +62,4 @@ public class AutoMine extends Module {
         return name.contains("ore") || name.contains("mineral");
     }
 
-    private int findBestTool(net.minecraft.world.level.block.state.BlockState state) {
-        int bestSlot = -1;
-        float bestSpeed = 1.0f;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getItem(i);
-            if (stack.isEmpty()) continue;
-            float speed = stack.getDestroySpeed(state);
-            if (speed > bestSpeed) {
-                bestSpeed = speed;
-                bestSlot = i;
-            }
-        }
-        return bestSlot;
-    }
 }

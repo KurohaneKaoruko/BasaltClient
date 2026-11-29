@@ -5,8 +5,8 @@ import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
+import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -20,7 +20,7 @@ public class AutoTool extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.screen != null || mc.player.isUsingItem()) {
             return;
         }
 
@@ -38,27 +38,6 @@ public class AutoTool extends Module {
             return;
         }
 
-        int bestSlot = -1;
-        float bestSpeed = -1.0f;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getItem(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            float speed = stack.getDestroySpeed(state);
-            if (speed > bestSpeed) {
-                bestSpeed = speed;
-                bestSlot = i;
-            }
-        }
-
-        if (bestSlot == -1) {
-            return;
-        }
-
-        float currentSpeed = mc.player.getMainHandItem().getDestroySpeed(state);
-        if (bestSpeed > currentSpeed + 0.01f) {
-            mc.player.getInventory().selected = bestSlot;
-        }
+        HotbarSelection.selectSlot(mc, HotbarSelection.bestTool(mc.player, state));
     }
 }
