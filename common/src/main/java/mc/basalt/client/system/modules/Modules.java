@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import mc.basalt.client.event.EventBus;
 import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.KeyEvent;
+import mc.basalt.client.event.events.MouseEvent;
 import mc.basalt.client.system.modules.combat.AutoArmor;
 import mc.basalt.client.system.modules.combat.AutoClicker;
 import mc.basalt.client.system.modules.combat.AutoCrystal;
@@ -58,6 +59,9 @@ public class Modules {
     }
 
     public void init() {
+        if (initialized) {
+            return;
+        }
         // Register modules here
         add(new Flight());
         add(new Sprint());
@@ -150,15 +154,34 @@ public class Modules {
 
     @EventHandler
     public void onKey(KeyEvent event) {
+        // Fn 等按键可能上报 GLFW_KEY_UNKNOWN (-1)，不能匹配模块的“未绑定”值。
+        if (event.getKey() < 0 || event.getAction() != GLFW.GLFW_PRESS) {
+            return;
+        }
         // 有界面打开时（聊天、GUI）不触发模块按键，避免打字误触发
         if (Minecraft.getInstance().screen != null) {
             return;
         }
-        if (event.getAction() == GLFW.GLFW_PRESS) {
-            for (Module module : modules) {
-                if (module.getKey() == event.getKey()) {
-                    module.toggle();
-                }
+        for (Module module : modules) {
+            if (module.getKey() == event.getKey()) {
+                module.toggle();
+            }
+        }
+    }
+    @EventHandler
+    public void onMouse(MouseEvent event) {
+        if (event.getButton() < 0 || event.getButton() > GLFW.GLFW_MOUSE_BUTTON_LAST
+                || event.getAction() != GLFW.GLFW_PRESS) {
+            return;
+        }
+        // 有界面打开时不触发鼠标绑定
+        if (Minecraft.getInstance().screen != null) {
+            return;
+        }
+        int encoded = MouseEvent.encode(event.getButton());
+        for (Module module : modules) {
+            if (module.getKey() == encoded) {
+                module.toggle();
             }
         }
     }

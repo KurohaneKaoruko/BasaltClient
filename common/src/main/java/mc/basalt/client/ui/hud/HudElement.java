@@ -2,7 +2,6 @@ package mc.basalt.client.ui.hud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.util.Mth;
 
 public abstract class HudElement {
     /** 屏幕锚点：元素位置 = 锚点 + 偏移，窗口尺寸变化时自动保持相对位置。 */
@@ -45,8 +44,8 @@ public abstract class HudElement {
         int h = Math.max(1, getHeight());
         int[] base = computeBase(anchor, screenWidth, screenHeight, w, h);
 
-        this.x = Mth.clamp(base[0] + offsetX, 0, Math.max(0, screenWidth - 4));
-        this.y = Mth.clamp(base[1] + offsetY, 0, Math.max(0, screenHeight - 4));
+        this.x = (int) Math.clamp((long) base[0] + offsetX, 0, Math.max(0, screenWidth - w));
+        this.y = (int) Math.clamp((long) base[1] + offsetY, 0, Math.max(0, screenHeight - h));
     }
 
     /**
@@ -62,13 +61,13 @@ public abstract class HudElement {
         Anchor[] anchors = Anchor.values();
         int[][] points = {
                 {0, 0},                          // TOP_LEFT
+                {screenWidth / 2, 0},            // TOP_CENTER
                 {screenWidth, 0},                // TOP_RIGHT
                 {0, screenHeight / 2},           // MIDDLE_LEFT
                 {screenWidth, screenHeight / 2}, // MIDDLE_RIGHT
-                {screenWidth / 2, 0},            // TOP_CENTER
                 {0, screenHeight},               // BOTTOM_LEFT
-                {screenWidth, screenHeight},     // BOTTOM_RIGHT
-                {screenWidth / 2, screenHeight}  // BOTTOM_CENTER
+                {screenWidth / 2, screenHeight},  // BOTTOM_CENTER
+                {screenWidth, screenHeight}      // BOTTOM_RIGHT
         };
 
         long bestDist = Long.MAX_VALUE;

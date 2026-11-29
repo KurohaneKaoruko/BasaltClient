@@ -1,9 +1,11 @@
 package mc.basalt.client.event;
 
 import mc.basalt.client.event.annotations.EventHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -11,9 +13,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class EventBus {
+    private static final Logger LOG = LoggerFactory.getLogger(EventBus.class);
     private static final Map<Class<? extends Event>, List<Listener>> listeners = new ConcurrentHashMap<>();
 
-    public static void subscribe(Object object) {
+    public static synchronized void subscribe(Object object) {
         for (Method method : object.getClass().getDeclaredMethods()) {
             if (method.isAnnotationPresent(EventHandler.class)) {
                 if (method.getParameterCount() != 1) continue;
@@ -23,19 +26,20 @@ public class EventBus {
                     @SuppressWarnings("unchecked")
                     Class<? extends Event> eventClass = (Class<? extends Event>) eventType;
                     
-                    if (!listeners.containsKey(eventClass)) {
-                        listeners.put(eventClass, new CopyOnWriteArrayList<>());
+                    List<Listener> eventListeners = listeners.computeIfAbsent(eventClass, key -> new CopyOnWriteArrayList<>());
+                    if (eventListeners.stream().anyMatch(listener -> listener.object == object && listener.method.equals(method))) {
+                        continue;
                     }
-                    
+                    method.setAccessible(true);
                     EventHandler annotation = method.getAnnotation(EventHandler.class);
-                    listeners.get(eventClass).add(new Listener(object, method, annotation.priority()));
-                    listeners.get(eventClass).sort(Comparator.comparingInt(Listener::getPriority).reversed());
+                    eventListeners.add(new Listener(object, method, annotation.priority()));
+                    eventListeners.sort(Comparator.comparingInt(Listener::getPriority).reversed());
                 }
             }
         }
     }
 
-    public static void unsubscribe(Object object) {
+    public static synchronized void unsubscribe(Object object) {
         listeners.values().forEach(list -> list.removeIf(listener -> listener.object == object));
     }
 
@@ -44,19 +48,19 @@ public class EventBus {
         if (eventListeners != null) {
             for (Listener listener : eventListeners) {
                 try {
-                    listener.method.setAccessible(true);
                     listener.method.invoke(listener.object, event);
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    Throwable cause = e instanceof InvocationTargetException invocation ? invocation.getCause() : e;
+                    LOG.error("Event handler {}.{} failed", listener.object.getClass().getName(), listener.method.getName(), cause);
                 }
             }
         }
     }
 
     private static class Listener {
-        Object object;
-        Method method;
-        int priority;
+        final Object object;
+        final Method method;
+        final int priority;
 
         public Listener(Object object, Method method, int priority) {
             this.object = object;

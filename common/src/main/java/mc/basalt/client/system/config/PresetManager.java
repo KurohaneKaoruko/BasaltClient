@@ -1,33 +1,17 @@
 package mc.basalt.client.system.config;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import mc.basalt.client.BasaltClient;
-import mc.basalt.client.system.modules.Module;
-import mc.basalt.client.system.modules.Modules;
-import mc.basalt.client.system.settings.BooleanSetting;
-import mc.basalt.client.system.settings.DoubleSetting;
-import mc.basalt.client.system.settings.ModeSetting;
-import mc.basalt.client.system.settings.Setting;
 
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 
-/**
- * 配置预设：将当前模块开关与参数保存为命名预设，随时切换。
- * 存储于 <游戏目录>/basalt/presets/<名称>.json
- */
+/** 配置预设：模块开关、按键与参数保存于 basalt/presets/<名称>.json。 */
 public final class PresetManager {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private static String activePreset = null;
+    private static String activePreset;
 
     private PresetManager() {
     }
@@ -37,153 +21,94 @@ public final class PresetManager {
         return activePreset;
     }
 
-    /** 配置发生修改时调用：取消“当前预设”标记。 */
     public static void invalidateActive() {
         activePreset = null;
     }
 
-    private static File presetsDir() {
-        return new File(BasaltClient.PLATFORM.getGameDir().toFile(), "basalt/presets");
+    private static Path presetsDir() {
+        return BasaltClient.PLATFORM.getGameDir().resolve("basalt/presets");
     }
 
-    private static File presetFile(String name) {
-        return new File(presetsDir(), name + ".json");
+    private static Path presetFile(String name) {
+        return presetsDir().resolve(name + ".json");
     }
 
-    /** 校验预设名：字母/数字/下划线/连字符/中文，1-32 位。 */
+    /** 名称限制同时应用于 GUI、命令和直接调用，兼容 Windows 保留设备名。 */
     public static boolean isValidName(String name) {
-        return name != null && name.matches("[\\w\\-\\u4e00-\\u9fa5]{1,32}");
+        return name != null && name.matches("[\\w\\-\\u4e00-\\u9fa5]{1,32}")
+                && !name.matches("(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])");
     }
 
     public static List<String> list() {
-        File dir = presetsDir();
-        String[] names = dir.list((d, n) -> n.endsWith(".json"));
-        if (names == null) {
+        Path directory = presetsDir();
+        if (Files.notExists(directory)) {
             return List.of();
         }
-        Arrays.sort(names);
-        List<String> result = new ArrayList<>();
-        for (String n : names) {
-            result.add(n.substring(0, n.length() - 5));
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.filter(Files::isRegularFile)
+                    .map(path -> path.getFileName().toString())
+                    .filter(name -> name.endsWith(".json"))
+                    .map(name -> name.substring(0, name.length() - 5))
+                    .filter(PresetManager::isValidName)
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            BasaltClient.LOG.error("Failed to list presets in {}", directory, e);
+            return List.of();
         }
-        return result;
     }
 
-    /** 保存当前模块状态为预设。 */
     public static boolean save(String name) {
+        if (!isValidName(name)) {
+            return false;
+        }
         JsonObject root = new JsonObject();
         root.addProperty("name", name);
-        root.add("modules", captureModules());
-        activePreset = name;
-
+        root.add("modules", ModuleConfig.capture());
         try {
-            File dir = presetsDir();
-            if (!dir.exists() && !dir.mkdirs()) {
-                return false;
-            }
-            try (FileWriter writer = new FileWriter(presetFile(name))) {
-                GSON.toJson(root, writer);
-            }
+            JsonFileStore.write(presetFile(name), root);
+            activePreset = name;
             return true;
-        } catch (IOException e) {
-            e.printStackTrace();
+        } catch (IOException | RuntimeException e) {
+            BasaltClient.LOG.error("Failed to save preset {}", name, e);
             return false;
         }
     }
 
-    /** 应用预设：预设中包含的模块按预设状态设置，未包含的模块关闭。 */
+    /** 预设中未包含的模块关闭；旧预设未保存按键时保留现有按键。 */
     public static boolean apply(String name) {
-        File file = presetFile(name);
-        if (!file.exists()) {
+        if (!isValidName(name) || !Files.isRegularFile(presetFile(name))) {
             return false;
         }
-
-        try (FileReader reader = new FileReader(file)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-            if (!root.has("modules")) {
-                return false;
-            }
-            JsonObject modulesJson = root.getAsJsonObject("modules");
-
-            Module.batchApplying = true;
-            try {
-                for (Module module : Modules.get().getAll()) {
-                    if (modulesJson.has(module.getName())) {
-                        JsonObject moduleJson = modulesJson.getAsJsonObject(module.getName());
-                        module.setEnabled(moduleJson.has("enabled") && moduleJson.get("enabled").getAsBoolean());
-                        if (moduleJson.has("settings")) {
-                            applySettings(module, moduleJson.getAsJsonObject("settings"));
-                        }
-                    } else {
-                        module.setEnabled(false);
-                    }
-                }
-            } finally {
-                Module.batchApplying = false;
-            }
-
+        JsonObject previous = ModuleConfig.capture();
+        String previousActive = activePreset;
+        try {
+            JsonObject root = JsonFileStore.read(presetFile(name));
+            ModuleConfig.applyPreset(ConfigValues.object(root.get("modules")));
             activePreset = name;
             ConfigManager.save();
             return true;
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException | RuntimeException e) {
+            activePreset = previous.equals(ModuleConfig.capture()) ? previousActive : null;
+            BasaltClient.LOG.error("Failed to apply preset {}", name, e);
             return false;
         }
     }
 
     public static boolean delete(String name) {
-        File file = presetFile(name);
-        if (!file.exists()) {
+        if (!isValidName(name) || !Files.isRegularFile(presetFile(name))) {
             return false;
         }
-        if (name.equals(activePreset)) {
-            activePreset = null;
-        }
-        return file.delete();
-    }
-
-    /** 捕获当前全部模块的开关与设置。 */
-    private static JsonObject captureModules() {
-        JsonObject modulesJson = new JsonObject();
-        for (Module module : Modules.get().getAll()) {
-            JsonObject moduleJson = new JsonObject();
-            moduleJson.addProperty("enabled", module.isEnabled());
-            moduleJson.addProperty("key", module.getKey());
-            moduleJson.add("settings", captureSettings(module));
-            modulesJson.add(module.getName(), moduleJson);
-        }
-        return modulesJson;
-    }
-
-    private static JsonObject captureSettings(Module module) {
-        JsonObject settingsJson = new JsonObject();
-        for (Setting<?> setting : module.getSettings()) {
-            if (setting instanceof BooleanSetting bool) {
-                settingsJson.addProperty(setting.getName(), bool.get());
-            } else if (setting instanceof DoubleSetting dbl) {
-                settingsJson.addProperty(setting.getName(), dbl.get());
-            } else if (setting instanceof ModeSetting mode) {
-                settingsJson.addProperty(setting.getName(), mode.get());
+        try {
+            boolean deletingActive = activePreset != null && presetFile(name).equals(presetFile(activePreset));
+            Files.delete(presetFile(name));
+            if (deletingActive) {
+                activePreset = null;
             }
-        }
-        return settingsJson;
-    }
-
-    private static void applySettings(Module module, JsonObject settingsJson) {
-        for (Setting<?> setting : module.getSettings()) {
-            if (!settingsJson.has(setting.getName())) {
-                continue;
-            }
-            try {
-                if (setting instanceof BooleanSetting bool) {
-                    bool.set(settingsJson.get(setting.getName()).getAsBoolean());
-                } else if (setting instanceof DoubleSetting dbl) {
-                    dbl.set(settingsJson.get(setting.getName()).getAsDouble());
-                } else if (setting instanceof ModeSetting mode) {
-                    mode.set(settingsJson.get(setting.getName()).getAsString());
-                }
-            } catch (Exception ignored) {
-            }
+            return true;
+        } catch (IOException e) {
+            BasaltClient.LOG.error("Failed to delete preset {}", name, e);
+            return false;
         }
     }
 }

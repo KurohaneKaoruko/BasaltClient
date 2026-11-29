@@ -71,7 +71,7 @@ public class PresetCommand extends Command {
                             NotificationManager.success("预设", "已切换: " + name);
                             CommandManager.addChatMessage("已切换到预设 [" + name + "]。");
                         } else {
-                            CommandManager.addChatMessage("预设 [" + name + "] 不存在。");
+                            CommandManager.addChatMessage("无法加载预设 [" + name + "]：文件不存在、内容无效或读取失败，详见日志。");
                         }
                     }
                     case "delete" -> {
@@ -79,7 +79,7 @@ public class PresetCommand extends Command {
                             NotificationManager.info("预设", "已删除: " + name);
                             CommandManager.addChatMessage("预设 [" + name + "] 已删除。");
                         } else {
-                            CommandManager.addChatMessage("预设 [" + name + "] 不存在。");
+                            CommandManager.addChatMessage("无法删除预设 [" + name + "]：文件不存在或删除失败，详见日志。");
                         }
                     }
                     default -> {
