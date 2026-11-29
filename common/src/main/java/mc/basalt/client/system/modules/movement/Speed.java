@@ -37,10 +37,8 @@ public class Speed extends Module {
         // Timer 加速
         BasaltClient.TIMER = timerSpeed.get().floatValue();
 
-        float forward = mc.player.input.forwardImpulse > 0 ? 1 : 0;
-        float strafe = mc.player.input.leftImpulse > 0 ? 1 : 0;
-        if (mc.player.input.forwardImpulse < 0) forward -= 1;
-        if (mc.player.input.leftImpulse < 0) strafe -= 1;
+        float forward = mc.player.input.keyPresses.forward() ? 1 : 0;
+        float strafe = mc.player.input.keyPresses.left() ? -1 : 0;
         if (forward == 0 && strafe == 0) return;
 
         switch (mode.get()) {
@@ -99,8 +97,8 @@ public class Speed extends Module {
         float sin = (float) Math.sin(yaw);
         float cos = (float) Math.cos(yaw);
 
-        float forward = mc.player.input.forwardImpulse > 0 ? 1 : (mc.player.input.forwardImpulse < 0 ? -1 : 0);
-        float strafe = mc.player.input.leftImpulse > 0 ? 1 : (mc.player.input.leftImpulse < 0 ? -1 : 0);
+        float forward = mc.player.input.keyPresses.forward() ? 1 : 0;
+        float strafe = mc.player.input.keyPresses.left() ? -1 : 0;
         if (forward == 0 && strafe == 0) return;
 
         double vx = (strafe * cos - forward * sin) * targetSpeed;

@@ -3,7 +3,7 @@ package mc.basalt.client.ui.notifications;
 import mc.basalt.client.utils.GuiUtil;
 
 import mc.basalt.client.BasaltClient;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 
 import java.util.Iterator;
@@ -89,7 +89,7 @@ public final class NotificationManager {
     }
 
     /** 由 HudManager 每帧调用，绘制在屏幕右下角。 */
-    public static void render(GuiGraphics context) {
+    public static void render(GuiGraphicsExtractor context) {
         if (ACTIVE.isEmpty()) {
             return;
         }
@@ -154,8 +154,8 @@ public final class NotificationManager {
             // 文本
             int titleColor = 0xFFFFFF | (textAlpha << 24);
             int msgColor = 0xB0B0B0 | (textAlpha << 24);
-            context.drawString(font, n.title, x1 + 7, y1 + 4, titleColor);
-            context.drawString(font, n.message, x1 + 7, y1 + 4 + lineH, msgColor);
+            context.text(font, n.title, x1 + 7, y1 + 4, titleColor);
+            context.text(font, n.message, x1 + 7, y1 + 4 + lineH, msgColor);
 
             y = y1 - gap;
         }

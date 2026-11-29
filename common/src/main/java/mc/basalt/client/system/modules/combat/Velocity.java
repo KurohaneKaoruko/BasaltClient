@@ -43,21 +43,21 @@ public class Velocity extends Module {
         if (mc.player == null) return;
 
         if (knockback.get() && event.getPacket() instanceof ClientboundSetEntityMotionPacket packet) {
-            if (packet.getId() != mc.player.getId()) return;
+            if (packet.id() != mc.player.getId()) return;
 
             switch (mode.get()) {
                 case "取消" -> event.cancel();
                 case "百分比" -> {
                     event.cancel();
-                    double vx = packet.getXa() * kbH.get() * 0.01;
-                    double vy = packet.getYa() * kbV.get() * 0.01;
-                    double vz = packet.getZa() * kbH.get() * 0.01;
+                    double vx = packet.movement().x * kbH.get() * 0.01;
+                    double vy = packet.movement().y * kbV.get() * 0.01;
+                    double vz = packet.movement().z * kbH.get() * 0.01;
                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().add(vx, vy, vz));
                 }
                 case "反转" -> {
                     event.cancel();
                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().add(
-                        -packet.getXa(), -packet.getYa(), -packet.getZa()));
+                        -packet.movement().x, -packet.movement().y, -packet.movement().z));
                 }
             }
         }
@@ -66,11 +66,15 @@ public class Velocity extends Module {
             switch (mode.get()) {
                 case "取消" -> event.cancel();
                 case "百分比" -> {
-                    event.cancel();
-                    mc.player.setDeltaMovement(mc.player.getDeltaMovement().add(
-                        explodePacket.getKnockbackX() * exH.get() * 0.01,
-                        explodePacket.getKnockbackY() * exV.get() * 0.01,
-                        explodePacket.getKnockbackZ() * exH.get() * 0.01));
+                    // 26.3：爆炸玩家击退改为 Optional<Vec3> playerKnockback()
+                    if (explodePacket.playerKnockback().isPresent()) {
+                        event.cancel();
+                        Vec3 exKnockback = explodePacket.playerKnockback().get();
+                        mc.player.setDeltaMovement(mc.player.getDeltaMovement().add(
+                            exKnockback.x * exH.get() * 0.01,
+                            exKnockback.y * exV.get() * 0.01,
+                            exKnockback.z * exH.get() * 0.01));
+                    }
                 }
                 case "反转" -> event.cancel();
             }

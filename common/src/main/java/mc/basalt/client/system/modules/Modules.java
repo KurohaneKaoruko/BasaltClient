@@ -41,7 +41,7 @@ import mc.basalt.client.system.modules.render.Tracers;
 import mc.basalt.client.system.modules.render.Zoom;
 import mc.basalt.client.system.modules.render.XRay;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public class Modules {
     private static final Modules INSTANCE = new Modules();
@@ -151,10 +151,10 @@ public class Modules {
     @EventHandler
     public void onKey(KeyEvent event) {
         // 有界面打开时（聊天、GUI）不触发模块按键，避免打字误触发
-        if (Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().gui.screen() != null) {
             return;
         }
-        if (event.getAction() == GLFW.GLFW_PRESS) {
+        if (event.getAction() == InputConstants.PRESS) {
             for (Module module : modules) {
                 if (module.getKey() == event.getKey()) {
                     module.toggle();

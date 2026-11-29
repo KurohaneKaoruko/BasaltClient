@@ -7,15 +7,16 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult;
@@ -93,12 +94,12 @@ public class Killaura extends Module {
         // 自动切换武器
         if (autoSwitch.get()) {
             int weaponSlot = findWeapon(target);
-            if (weaponSlot != -1 && mc.player.getInventory().selected != weaponSlot) {
+            if (weaponSlot != -1 && mc.player.getInventory().getSelectedSlot() != weaponSlot) {
                 if (!swapped) {
-                    previousSlot = mc.player.getInventory().selected;
+                    previousSlot = mc.player.getInventory().getSelectedSlot();
                     swapped = true;
                 }
-                mc.player.getInventory().selected = weaponSlot;
+                mc.player.getInventory().setSelectedSlot(weaponSlot);
                 switchTimer = 1;
             }
         }
@@ -213,13 +214,13 @@ public class Killaura extends Module {
     private void attack(LivingEntity target) {
         if (rotation.get().equals("攻击时")) lookAt(target);
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
         hitTimer = 0;
     }
 
     private void stopAttacking() {
         if (swapBack.get() && swapped && previousSlot >= 0 && mc.player != null) {
-            mc.player.getInventory().selected = previousSlot;
+            mc.player.getInventory().setSelectedSlot(previousSlot);
         }
         swapped = false;
         previousSlot = -1;
@@ -243,7 +244,7 @@ public class Killaura extends Module {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (acceptableWeapon(stack)) {
                 // 盾牌破坏模式优先斧
-                if (shouldShieldBreak(target) && stack.getItem() instanceof AxeItem) return i;
+                if (shouldShieldBreak(target) && stack.is(ItemTags.AXES)) return i;
                 if (bestSlot == -1) bestSlot = i;
             }
         }
@@ -256,8 +257,8 @@ public class Killaura extends Module {
 
     private boolean acceptableWeapon(ItemStack stack) {
         if (weapon.get().equals("全部")) return true;
-        if (weapon.get().equals("仅剑")) return stack.getItem() instanceof SwordItem;
-        if (weapon.get().equals("仅斧")) return stack.getItem() instanceof AxeItem;
+        if (weapon.get().equals("仅剑")) return stack.is(ItemTags.SWORDS);
+        if (weapon.get().equals("仅斧")) return stack.is(ItemTags.AXES);
         return true;
     }
 }

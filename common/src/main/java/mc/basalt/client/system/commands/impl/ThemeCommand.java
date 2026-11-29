@@ -18,7 +18,7 @@ public class ThemeCommand extends Command {
         }
 
         if (BasaltClient.MC != null && BasaltClient.MC.player != null) {
-            BasaltClient.MC.setScreen(new ThemeScreen(null));
+            BasaltClient.MC.gui.setScreen(new ThemeScreen(null));
         }
     }
 }

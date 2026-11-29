@@ -1,7 +1,7 @@
 package mc.basalt.client.ui.hud;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
 public abstract class HudElement {
@@ -26,7 +26,7 @@ public abstract class HudElement {
         this.offsetY = offsetY;
     }
 
-    public abstract void render(GuiGraphics context, float tickDelta);
+    public abstract void render(GuiGraphicsExtractor context, float tickDelta);
 
     /** 元素内容宽度（用于锚点计算与 HUD 编辑器命中框）。 */
     public abstract int getWidth();

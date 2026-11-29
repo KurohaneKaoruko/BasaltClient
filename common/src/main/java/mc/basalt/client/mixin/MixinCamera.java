@@ -2,8 +2,7 @@ package mc.basalt.client.mixin;
 
 import mc.basalt.client.BasaltClient;
 import net.minecraft.client.Camera;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.BlockGetter;
+import net.minecraft.client.DeltaTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,9 +17,9 @@ public abstract class MixinCamera {
     @Shadow
     protected abstract void setPosition(double x, double y, double z);
 
-    @Inject(method = "setup", at = @At("TAIL"))
-    public void onUpdate(BlockGetter area, Entity focusedEntity, boolean thirdPerson, boolean inverseView,
-            float tickDelta, CallbackInfo ci) {
+    // 26.3：Camera.setup(...) 拆为 update(DeltaTracker)，末尾提取 CameraRenderState
+    @Inject(method = "update(Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
+    public void onUpdate(DeltaTracker deltaTracker, CallbackInfo ci) {
         if (BasaltClient.FREECAM_ENABLED) {
             this.setPosition(BasaltClient.FREECAM_X, BasaltClient.FREECAM_Y, BasaltClient.FREECAM_Z);
             this.setRotation(BasaltClient.FREECAM_YAW, BasaltClient.FREECAM_PITCH);

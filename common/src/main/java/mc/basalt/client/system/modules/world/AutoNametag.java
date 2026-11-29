@@ -37,8 +37,8 @@ public class AutoNametag extends Module {
             if (!living.isAlive() || living.isDeadOrDying()) continue;
             if (mc.player.distanceToSqr(entity) > range.get() * range.get()) continue;
 
-            if (mc.gameMode.interact(mc.player, entity, net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction()) {
-                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (mc.gameMode.interact(mc.player, entity, new net.minecraft.world.phys.EntityHitResult(entity), net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction()) {
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 delay = 4;
                 return;
             }

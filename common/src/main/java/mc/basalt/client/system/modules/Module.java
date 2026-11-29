@@ -142,7 +142,9 @@ public abstract class Module {
         }
 
         try {
-            String localized = InputConstants.getKey(key, -1).getDisplayName().getString();
+            // 26.3：按 keyCode 构造 KEYBOARD 键（扫描码传 -1 已不再支持，仅用键值）
+            var keyObj = InputConstants.Type.KEYBOARD.getOrCreate(key);
+            String localized = keyObj.getDisplayName().getString();
             if (localized == null || localized.isBlank()) {
                 return "KEY_" + key;
             }

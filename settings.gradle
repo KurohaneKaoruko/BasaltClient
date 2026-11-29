@@ -13,6 +13,11 @@ pluginManagement {
 	}
 }
 
+plugins {
+	// 自动下载所需 JDK（26.3 需要 Java 25）
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'basalt-client'
 
 include 'fabric'

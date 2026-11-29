@@ -45,7 +45,7 @@ public class Fullbright extends Module {
             }
             case "Luminance" -> {
                 if (mc.levelRenderer != null) {
-                    mc.levelRenderer.allChanged();
+                    mc.levelRenderer.invalidateCompiledGeometry(mc.level, mc.options, mc.gameRenderer.mainCamera(), mc.getBlockColors());
                 }
             }
         }

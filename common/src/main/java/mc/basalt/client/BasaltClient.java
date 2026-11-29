@@ -12,8 +12,9 @@ import mc.basalt.client.system.config.ConfigManager;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.ui.hud.HudManager;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,16 +68,18 @@ public final class BasaltClient {
         HudManager.get().init();
         ConfigManager.load();
 
+        // 26.3：KeyMapping.Category.register 同一 ID 重复注册会抛异常，只注册一次复用
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "client"));
         CLICK_GUI_KEY = new KeyMapping(
                 "key.basalt.clickgui",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
-                "category.basalt.client");
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_RSHIFT,
+                category);
         HUD_EDITOR_KEY = new KeyMapping(
                 "key.basalt.hudeditor",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_H,
-                "category.basalt.client");
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_H,
+                category);
         platform.registerKeyMapping(CLICK_GUI_KEY);
         platform.registerKeyMapping(HUD_EDITOR_KEY);
 
@@ -106,16 +109,16 @@ public final class BasaltClient {
         }
 
         while (CLICK_GUI_KEY.consumeClick()) {
-            if (MC.screen == null) {
-                MC.setScreen(BasaltClickGUI.INSTANCE);
-            } else if (MC.screen instanceof BasaltClickGUI) {
-                MC.setScreen(null);
+            if (MC.gui.screen() == null) {
+                MC.gui.setScreen(BasaltClickGUI.INSTANCE);
+            } else if (MC.gui.screen() instanceof BasaltClickGUI) {
+                MC.gui.setScreen(null);
             }
         }
 
         while (HUD_EDITOR_KEY.consumeClick()) {
-            if (MC.screen == null) {
-                MC.setScreen(new HudEditorScreen());
+            if (MC.gui.screen() == null) {
+                MC.gui.setScreen(new HudEditorScreen());
             }
         }
 

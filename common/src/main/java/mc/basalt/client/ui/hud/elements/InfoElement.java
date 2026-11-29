@@ -1,7 +1,7 @@
 package mc.basalt.client.ui.hud.elements;
 
 import mc.basalt.client.ui.hud.HudElement;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class InfoElement extends HudElement {
     public InfoElement() {
@@ -20,9 +20,9 @@ public class InfoElement extends HudElement {
     }
 
     @Override
-    public void render(GuiGraphics context, float tickDelta) {
-        context.drawString(mc.font, coordsText(), getX(), getY(), 0xAAAAAA);
-        context.drawString(mc.font, fpsText(), getX(), getY() + mc.font.lineHeight + 2, 0xAAAAAA);
+    public void render(GuiGraphicsExtractor context, float tickDelta) {
+        context.text(mc.font, coordsText(), getX(), getY(), 0xFFAAAAAA);
+        context.text(mc.font, fpsText(), getX(), getY() + mc.font.lineHeight + 2, 0xFFAAAAAA);
     }
 
     @Override

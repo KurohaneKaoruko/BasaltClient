@@ -4,7 +4,7 @@ import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.utils.GuiUtil;
 import mc.basalt.client.utils.GuiUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -31,15 +31,15 @@ public final class UiKit {
     public static final int BTN_HEIGHT = 18;
 
     /** 绘制标准面板底。 */
-    public static void panel(GuiGraphics g, int x, int y, int w, int h, boolean hover) {
+    public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hover) {
         g.fill(x, y, x + w, y + h, hover ? BG_PANEL_HOVER : BG_PANEL);
         GuiUtil.border(g, x, y, w, h, hover ? ThemeManager.get().accent() : BORDER);
     }
 
     /** 居中文字。 */
-    public static void centerText(GuiGraphics g, String text, int x, int y, int w, int color) {
+    public static void centerText(GuiGraphicsExtractor g, String text, int x, int y, int w, int color) {
         Minecraft mc = Minecraft.getInstance();
-        g.drawString(mc.font, text, x + (w - mc.font.width(text)) / 2, y, color);
+        g.text(mc.font, text, x + (w - mc.font.width(text)) / 2, y, color);
     }
 
     /**
@@ -63,7 +63,7 @@ public final class UiKit {
         }
 
         @Override
-        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean sel = selected != null && selected.get();
             panel(g, getX(), getY(), this.width, this.height, isHovered() || sel);
             GuiUtil.border(g, getX(), getY(), this.width, this.height,
@@ -73,7 +73,7 @@ public final class UiKit {
         }
 
         @Override
-        public void onClick(double mouseX, double mouseY) {
+        public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
             onPress.run();
         }
 
@@ -99,7 +99,7 @@ public final class UiKit {
         }
 
         @Override
-        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean state = stateGetter.getAsBoolean();
             panel(g, getX(), getY(), this.width, this.height, isHovered());
             GuiUtil.border(g, getX(), getY(), this.width, this.height, state ? ThemeManager.get().accent() : BORDER);
@@ -110,7 +110,7 @@ public final class UiKit {
         }
 
         @Override
-        public void onClick(double mouseX, double mouseY) {
+        public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
             onChange.accept(!stateGetter.getAsBoolean());
         }
 
@@ -152,7 +152,7 @@ public final class UiKit {
         }
 
         @Override
-        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             g.fill(getX(), getY(), getX() + this.width, getY() + this.height, BG_PANEL);
             double percent = (value() - min) / (max - min);
             int fill = (int) (this.width * Mth.clamp(percent, 0, 1));
@@ -163,20 +163,20 @@ public final class UiKit {
         }
 
         @Override
-        public void onClick(double mouseX, double mouseY) {
+        public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
             dragging = true;
-            apply(mouseX);
+            apply(event.x());
         }
 
         @Override
-        public void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
+        protected void onDrag(net.minecraft.client.input.MouseButtonEvent event, double deltaX, double deltaY) {
             if (dragging) {
-                apply(mouseX);
+                apply(event.x());
             }
         }
 
         @Override
-        public void onRelease(double mouseX, double mouseY) {
+        public void onRelease(net.minecraft.client.input.MouseButtonEvent event) {
             dragging = false;
         }
 
@@ -206,14 +206,14 @@ public final class UiKit {
         }
 
         @Override
-        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             g.fill(getX(), getY(), getX() + this.width, getY() + this.height, color);
             GuiUtil.border(g, getX(), getY(), this.width, this.height,
                     selected.get() || isHovered() ? 0xFFFFFFFF : 0x50000000);
         }
 
         @Override
-        public void onClick(double mouseX, double mouseY) {
+        public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
             onSelect.run();
         }
 

@@ -46,7 +46,7 @@ public class XRay extends Module {
         // 透视时附加夜视
         BasaltClient.FULLBRIGHT_ENABLED = true;
         if (mc.level != null && mc.levelRenderer != null) {
-            mc.levelRenderer.allChanged();
+            mc.levelRenderer.invalidateCompiledGeometry(mc.level, mc.options, mc.gameRenderer.mainCamera(), mc.getBlockColors());
         }
     }
 
@@ -58,7 +58,7 @@ public class XRay extends Module {
         Module fullbright = Modules.get().getByName("Fullbright");
         BasaltClient.FULLBRIGHT_ENABLED = fullbright != null && fullbright.isEnabled();
         if (mc.level != null && mc.levelRenderer != null) {
-            mc.levelRenderer.allChanged();
+            mc.levelRenderer.invalidateCompiledGeometry(mc.level, mc.options, mc.gameRenderer.mainCamera(), mc.getBlockColors());
         }
     }
 

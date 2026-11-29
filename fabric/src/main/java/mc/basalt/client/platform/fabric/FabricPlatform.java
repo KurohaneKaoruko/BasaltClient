@@ -3,7 +3,7 @@ package mc.basalt.client.platform.fabric;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.platform.Platform;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 
@@ -34,6 +34,6 @@ public class FabricPlatform implements ClientModInitializer, Platform {
 
     @Override
     public void registerKeyMapping(KeyMapping mapping) {
-        KeyBindingHelper.registerKeyBinding(mapping);
+        KeyMappingHelper.registerKeyMapping(mapping);
     }
 }

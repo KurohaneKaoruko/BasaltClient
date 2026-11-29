@@ -58,7 +58,7 @@ public class AutoTool extends Module {
 
         float currentSpeed = mc.player.getMainHandItem().getDestroySpeed(state);
         if (bestSpeed > currentSpeed + 0.01f) {
-            mc.player.getInventory().selected = bestSlot;
+            mc.player.getInventory().setSelectedSlot(bestSlot);
         }
     }
 }

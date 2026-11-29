@@ -7,14 +7,14 @@ import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.system.settings.Setting;
 import mc.basalt.client.system.config.PresetManager;
 import mc.basalt.client.ui.theme.Lang;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -317,40 +317,40 @@ public class ModuleSettingsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, 0xB0000000);
         context.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, WINDOW_BG);
         border(context, windowX, windowY, windowWidth, windowHeight, accent());
-        context.drawString(this.font, this.title, windowX + PADDING, windowY + 12, 0xFFFFFFFF);
+        context.text(this.font, this.title, windowX + PADDING, windowY + 12, 0xFFFFFFFF);
         context.fill(windowX, windowY + 28, windowX + windowWidth, windowY + 29, accent());
 
-        super.render(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         if (waitingForBind) {
-            context.drawCenteredString(this.font,
+            context.centeredText(this.font,
                     Component.literal(Lang.get("按任意键 (ESC 清除)", "Any key (ESC clear)")),
                     windowX + windowWidth / 2, windowY + windowHeight - 12, 0xFF909090);
         }
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (waitingForBind) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_DELETE) {
+            if (event.keycode() == InputConstants.KEY_ESCAPE || event.keycode() == InputConstants.KEY_DELETE) {
                 module.setKey(-1);
             } else {
-                module.setKey(keyCode);
+                module.setKey(event.keycode());
             }
             waitingForBind = false;
             updateKeyBindButtonLabel();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
     public void onClose() {
-        if (this.minecraft != null) this.minecraft.setScreen(parent);
+        if (this.minecraft != null) this.minecraft.gui.setScreen(parent);
     }
 
     private void updateKeyBindButtonLabel() {
@@ -368,10 +368,10 @@ public class ModuleSettingsScreen extends Screen {
         init();
     }
 
-    @Override public void renderBackground(GuiGraphics c, int mX, int mY, float d) {}
+    @Override public void extractBackground(GuiGraphicsExtractor c, int mX, int mY, float d) {}
     @Override public boolean isPauseScreen() { return false; }
 
-    private static void border(GuiGraphics ctx, int x, int y, int w, int h, int c) {
+    private static void border(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int c) {
         ctx.fill(x, y, x + w, y + 1, c);
         ctx.fill(x, y + h - 1, x + w, y + h, c);
         ctx.fill(x, y, x + 1, y + h, c);
@@ -385,14 +385,14 @@ public class ModuleSettingsScreen extends Screen {
         }
 
         @Override
-        public void renderWidget(GuiGraphics ctx, int mx, int my, float d) {
+        protected void extractContents(GuiGraphicsExtractor ctx, int mx, int my, float d) {
             boolean h = isHovered();
             ctx.fill(getX(), getY(), getX() + width, getY() + height, h ? BTN_BG_HOVER : BTN_BG);
             border(ctx, getX(), getY(), width, height, h ? accent() : BORDER);
             String text = getMessage().getString();
             int tw = ModuleSettingsScreen.this.font.width(text);
             int tx = getX() + Math.max(4, (width - tw) / 2);
-            ctx.drawString(ModuleSettingsScreen.this.font, text, tx, getY() + (height - 8) / 2,
+            ctx.text(ModuleSettingsScreen.this.font, text, tx, getY() + (height - 8) / 2,
                     h ? 0xFFFFFFFF : 0xFFC8C8D0);
         }
     }
@@ -408,7 +408,7 @@ public class ModuleSettingsScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics ctx, int mx, int my, float d) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mx, int my, float d) {
             ctx.fill(getX(), getY(), getX() + width, getY() + height, BTN_BG);
             double range = setting.getMax() - setting.getMin();
             double pct = range <= 0 ? 0 : (setting.get() - setting.getMin()) / range;
@@ -417,13 +417,13 @@ public class ModuleSettingsScreen extends Screen {
 
             String text = setting.getName() + ": " + String.format(Locale.ROOT, "%.1f", setting.get());
             int tw = ModuleSettingsScreen.this.font.width(text);
-            ctx.drawString(ModuleSettingsScreen.this.font, text,
+            ctx.text(ModuleSettingsScreen.this.font, text,
                     getX() + Math.max(4, (width - tw) / 2), getY() + (height - 8) / 2, 0xFFFFFFFF);
         }
 
-        @Override public void onClick(double mx, double my) { dragging = true; apply(mx); }
-        @Override public void onRelease(double mx, double my) { dragging = false; }
-        @Override public void onDrag(double mx, double my, double dx, double dy) { if (dragging) apply(mx); }
+        @Override public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) { dragging = true; apply(event.x()); }
+        @Override public void onRelease(net.minecraft.client.input.MouseButtonEvent event) { dragging = false; }
+        @Override public void onDrag(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) { if (dragging) apply(event.x()); }
 
         private void apply(double mx) {
             double pct = Mth.clamp((mx - getX()) / (double) width, 0, 1);

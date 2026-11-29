@@ -51,7 +51,7 @@ public class AutoCrystal extends Module {
 
             if (target != null) {
                 mc.gameMode.attack(mc.player, target);
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 return; // Prioritize breaking
             }
         }
@@ -72,7 +72,7 @@ public class AutoCrystal extends Module {
                 for (int y = -r; y <= r; y++) {
                     for (int z = -r; z <= r; z++) {
                         BlockPos pos = pPos.offset(x, y, z);
-                        if (mc.player.distanceToSqr(pos.getCenter()) > range.get() * range.get())
+                        if (mc.player.position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > range.get() * range.get())
                             continue;
 
                         // Check if valid base (Obsidian or Bedrock)
@@ -83,8 +83,8 @@ public class AutoCrystal extends Module {
                             if (mc.level.getBlockState(pos.above()).isAir()) {
                                 // Place
                                 mc.gameMode.useItemOn(mc.player, hand, new BlockHitResult(
-                                        pos.getCenter().add(0, 1, 0), Direction.UP, pos, false));
-                                mc.player.swing(hand);
+                                        new Vec3(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5), Direction.UP, pos, false));
+                                mc.player.swing(hand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                                 return; // One per tick
                             }
                         }

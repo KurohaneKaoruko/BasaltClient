@@ -13,7 +13,7 @@ public class AutoRespawn extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player != null && mc.player.isDeadOrDying() && mc.screen instanceof DeathScreen) {
+        if (mc.player != null && mc.player.isDeadOrDying() && mc.gui.screen() instanceof DeathScreen) {
             mc.player.respawn();
         }
     }

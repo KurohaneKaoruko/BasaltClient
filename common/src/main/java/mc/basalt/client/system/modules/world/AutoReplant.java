@@ -62,7 +62,7 @@ public class AutoReplant extends Module {
 
             // 收割（挖掘成熟作物）
             if (mc.gameMode.continueDestroyBlock(pos, Direction.UP)) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
             }
 
             // 寻找对应种子放置
@@ -71,11 +71,11 @@ public class AutoReplant extends Module {
             int slot = findSeedSlot(seed);
             if (slot == -1) continue;
 
-            mc.player.getInventory().selected = slot;
+            mc.player.getInventory().setSelectedSlot(slot);
 
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
             if (mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit).consumesAction()) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 timer = delay.get().intValue();
                 return;
             }

@@ -42,7 +42,7 @@ public class Tracers extends Module {
 
         RenderUtils.begin3D();
         try {
-            Vec3 eye = event.getCamera().getPosition();
+            Vec3 eye = event.getCamera().position();
             float delta = event.getGameTimeDeltaPartialTick();
 
             for (Entity entity : mc.level.entitiesForRendering()) {

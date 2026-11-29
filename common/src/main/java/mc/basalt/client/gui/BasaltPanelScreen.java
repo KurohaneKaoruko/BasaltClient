@@ -2,7 +2,7 @@ package mc.basalt.client.gui;
 
 import mc.basalt.client.ui.widget.UiKit;
 import mc.basalt.client.utils.GuiUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -119,23 +119,23 @@ public abstract class BasaltPanelScreen extends Screen {
     }
 
     /** 绘制窗口框架 + 全部内容。子类在自绘内容之外调用。 */
-    protected void renderPanel(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    protected void renderPanel(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, 0xB0000000);
         context.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, UiKit.BG_WINDOW);
         GuiUtil.border(context, windowX, windowY, windowWidth, windowHeight, UiKit.BG_PANEL_HOVER);
-        context.drawString(this.font, this.title, windowX + 12, windowY + 12, 0xFFFFFFFF);
+        context.text(this.font, this.title, windowX + 12, windowY + 12, 0xFFFFFFFF);
         context.fill(windowX, windowY + 28, windowX + windowWidth, windowY + 29, UiKit.BORDER);
 
         context.enableScissor(windowX, contentTop, windowX + windowWidth, contentBottom);
         for (RowWidget row : rows) {
             if (row.widget().visible) {
-                row.widget().render(context, mouseX, mouseY, delta);
+                row.widget().extractRenderState(context, mouseX, mouseY, delta);
             }
         }
         for (RowLabel label : rowLabels) {
             int ly = label.baseY() - scrollOffset;
             if (ly >= contentTop && ly <= contentBottom) {
-                context.drawString(this.font, label.text(), label.x(), ly, 0xFF909090);
+                context.text(this.font, label.text(), label.x(), ly, 0xFF909090);
             }
         }
         context.disableScissor();
@@ -159,7 +159,7 @@ public abstract class BasaltPanelScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override

@@ -74,7 +74,7 @@ public class Nuker extends Module {
 
             // 开始破坏
             if (mc.gameMode.continueDestroyBlock(pos, Direction.UP)) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 timer = delay.get().intValue();
             }
             return; // 每 tick 只处理一个方块

@@ -6,7 +6,7 @@ import mc.basalt.client.ui.hud.HudManager;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.utils.GuiUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -99,31 +99,31 @@ public class GuiSettingsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, this.width, this.height, 0xB0000000);
 
         // 窗口
         ctx.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, WINDOW_BG);
         GuiUtil.border(ctx, windowX, windowY, windowWidth, windowHeight, theme.accent());
-        ctx.drawString(this.font, Component.literal(Lang.get("GUI 设置", "GUI Settings")), windowX + 12, windowY + 12, 0xFFFFFFFF);
+        ctx.text(this.font, Component.literal(Lang.get("GUI 设置", "GUI Settings")), windowX + 12, windowY + 12, 0xFFFFFFFF);
         ctx.fill(windowX, windowY + 28, windowX + windowWidth, windowY + 29, theme.accent());
 
         boolean hoverClose = isHover(mouseX, mouseY, closeX(), closeY(), 16, 14);
-        ctx.drawString(this.font, "✕", closeX() + 4, closeY() + 3, hoverClose ? 0xFFE85555 : 0xFF909090);
+        ctx.text(this.font, "✕", closeX() + 4, closeY() + 3, hoverClose ? 0xFFE85555 : 0xFF909090);
 
         int x = windowX + (windowWidth - CONTENT_WIDTH) / 2;
         int vx = x + LABEL_W + 8;
 
         // 坐标位置
-        ctx.drawString(this.font, Lang.get("坐标显示位置", "Coordinates"), x, infoY + 6, TEXT_DIM);
+        ctx.text(this.font, Lang.get("坐标显示位置", "Coordinates"), x, infoY + 6, TEXT_DIM);
         drawValueButton(ctx, vx, infoY, anchorName(anchorIndex(infoElement())) + "  ▸", isHover(mouseX, mouseY, vx, infoY, VALUE_W, BTN_H));
 
         // 列表位置
-        ctx.drawString(this.font, Lang.get("模块列表位置", "ArrayList pos"), x, listY + 6, TEXT_DIM);
+        ctx.text(this.font, Lang.get("模块列表位置", "ArrayList pos"), x, listY + 6, TEXT_DIM);
         drawValueButton(ctx, vx, listY, anchorName(anchorIndex(listElement())) + "  ▸", isHover(mouseX, mouseY, vx, listY, VALUE_W, BTN_H));
 
         // 语言（点击循环）
-        ctx.drawString(this.font, Lang.get("语言 / Language", "Language"), x, langY + 6, TEXT_DIM);
+        ctx.text(this.font, Lang.get("语言 / Language", "Language"), x, langY + 6, TEXT_DIM);
         drawValueButton(ctx, vx, langY, LANG_NAMES[langIndex()] + "  ▸", isHover(mouseX, mouseY, vx, langY, VALUE_W, BTN_H));
     }
 
@@ -131,17 +131,17 @@ public class GuiSettingsScreen extends Screen {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
-    private void drawValueButton(GuiGraphics ctx, int x, int y, String text, boolean hover) {
+    private void drawValueButton(GuiGraphicsExtractor ctx, int x, int y, String text, boolean hover) {
         ctx.fill(x, y, x + VALUE_W, y + BTN_H, hover ? PANEL_BG_HOVER : PANEL_BG);
         GuiUtil.border(ctx, x, y, VALUE_W, BTN_H, hover ? theme.accent() : BORDER);
-        ctx.drawString(this.font, text, x + 10, y + 6, hover ? 0xFFFFFFFF : 0xFFE0E0E8);
+        ctx.text(this.font, text, x + 10, y + 6, hover ? 0xFFFFFFFF : 0xFFE0E0E8);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
+        if (event.button() != 0) return super.mouseClicked(event, doubled);
 
-        if (isHover(mouseX, mouseY, closeX(), closeY(), 16, 14)) {
+        if (isHover(event.x(), event.y(), closeX(), closeY(), 16, 14)) {
             onClose();
             return true;
         }
@@ -149,33 +149,33 @@ public class GuiSettingsScreen extends Screen {
         int x = windowX + (windowWidth - CONTENT_WIDTH) / 2;
         int vx = x + LABEL_W + 8;
 
-        if (isHover(mouseX, mouseY, vx, infoY, VALUE_W, BTN_H)) {
+        if (isHover(event.x(), event.y(), vx, infoY, VALUE_W, BTN_H)) {
             cycleAnchor(infoElement());
             return true;
         }
 
-        if (isHover(mouseX, mouseY, vx, listY, VALUE_W, BTN_H)) {
+        if (isHover(event.x(), event.y(), vx, listY, VALUE_W, BTN_H)) {
             cycleAnchor(listElement());
             return true;
         }
 
-        if (isHover(mouseX, mouseY, vx, langY, VALUE_W, BTN_H)) {
+        if (isHover(event.x(), event.y(), vx, langY, VALUE_W, BTN_H)) {
             theme.setLanguage(LANG_CODES[(langIndex() + 1) % LANG_CODES.length]);
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubled);
     }
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
     public void onClose() {
         ConfigManager.save();
         if (this.minecraft != null) {
-            this.minecraft.setScreen(parent);
+            this.minecraft.gui.setScreen(parent);
         }
     }
 

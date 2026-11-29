@@ -10,11 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardHandler.class)
 public class MixinKeyboard {
+    // 26.3：keyPress(long window, int action, KeyEvent event)；key()=scancode、keycode()=GLFW 键码
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
-    private void onKey(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
-        KeyEvent event = new KeyEvent(key, scancode, action, modifiers);
-        EventBus.post(event);
-        if (event.isCancelled()) {
+    private void onKey(long window, int action, net.minecraft.client.input.KeyEvent event, CallbackInfo ci) {
+        KeyEvent ev = new KeyEvent(event.keycode(), event.key(), action, event.modifiers());
+        EventBus.post(ev);
+        if (ev.isCancelled()) {
             ci.cancel();
         }
     }

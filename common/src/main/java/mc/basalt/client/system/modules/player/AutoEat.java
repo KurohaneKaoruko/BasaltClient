@@ -45,7 +45,7 @@ public class AutoEat extends Module {
         boolean needFood = mc.player.getFoodData().getFoodLevel() <= hunger.get();
 
         if (eating) {
-            if (!needFood || mc.screen != null) {
+            if (!needFood || mc.gui.screen() != null) {
                 stopEating();
                 return;
             }
@@ -56,17 +56,17 @@ public class AutoEat extends Module {
                     stopEating();
                     return;
                 }
-                mc.player.getInventory().selected = slot;
+                mc.player.getInventory().setSelectedSlot(slot);
             }
             mc.options.keyUse.setDown(true);
-        } else if (needFood && mc.screen == null) {
+        } else if (needFood && mc.gui.screen() == null) {
             int slot = findFoodSlot();
             if (slot == -1) {
                 return;
             }
-            previousSlot = mc.player.getInventory().selected;
+            previousSlot = mc.player.getInventory().getSelectedSlot();
             eating = true;
-            mc.player.getInventory().selected = slot;
+            mc.player.getInventory().setSelectedSlot(slot);
             mc.options.keyUse.setDown(true);
         }
     }
@@ -78,7 +78,7 @@ public class AutoEat extends Module {
         eating = false;
         mc.options.keyUse.setDown(false);
         if (previousSlot != -1 && mc.player != null) {
-            mc.player.getInventory().selected = previousSlot;
+            mc.player.getInventory().setSelectedSlot(previousSlot);
         }
         previousSlot = -1;
     }

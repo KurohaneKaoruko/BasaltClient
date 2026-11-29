@@ -7,9 +7,9 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.monster.Strider;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 
 public class AutoMount extends Module {
     private final DoubleSetting range = new DoubleSetting("范围", 3.0, 1.0, 6.0, 0.1);
@@ -60,8 +60,8 @@ public class AutoMount extends Module {
             }
             if (!target) continue;
 
-            if (mc.gameMode.interact(mc.player, entity, InteractionHand.MAIN_HAND).consumesAction()) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+            if (mc.gameMode.interact(mc.player, entity, new net.minecraft.world.phys.EntityHitResult(entity), InteractionHand.MAIN_HAND).consumesAction()) {
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 delay = 10;
                 return;
             }

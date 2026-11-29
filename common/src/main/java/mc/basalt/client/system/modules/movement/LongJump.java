@@ -32,7 +32,7 @@ public class LongJump extends Module {
 
         if (mc.player.onGround()) {
             jumped = false;
-            if (autoJump.get() && mc.player.input.forwardImpulse != 0 || mc.player.input.leftImpulse != 0) {
+            if (autoJump.get() && (mc.player.input.keyPresses.forward() || mc.player.input.keyPresses.left())) {
                 mc.player.jumpFromGround();
                 jumped = true;
             }

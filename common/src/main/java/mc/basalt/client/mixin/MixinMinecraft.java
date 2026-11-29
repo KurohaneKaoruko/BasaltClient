@@ -27,9 +27,9 @@ public class MixinMinecraft {
         ConfigManager.save();
     }
 
-    @Inject(method = "destroy", at = @At("HEAD"))
+    @Inject(method = "close", at = @At("HEAD"))
     private void onDestroy(CallbackInfo ci) {
-        // 兜底：部分退出路径不经过 stop()，destroy() 时再保存一次
+        // 兜底：部分退出路径不经过 stop()，close() 时再保存一次
         ConfigManager.save();
     }
 }

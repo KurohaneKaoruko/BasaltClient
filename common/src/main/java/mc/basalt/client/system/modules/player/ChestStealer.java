@@ -5,10 +5,10 @@ import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.DoubleSetting;
-import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 public class ChestStealer extends Module {
     private final DoubleSetting delay = new DoubleSetting("延迟", 100.0, 0.0, 1000.0, 10.0);
@@ -24,9 +24,8 @@ public class ChestStealer extends Module {
         if (mc.player == null || mc.gameMode == null)
             return;
 
-        if (mc.screen instanceof ContainerScreen) {
-            ContainerScreen screen = (ContainerScreen) mc.screen;
-            ChestMenu handler = screen.getMenu();
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> containerScreen
+                && containerScreen.getMenu() instanceof ChestMenu handler) {
 
             if (System.currentTimeMillis() - lastClickTime < delay.get())
                 return;
@@ -39,7 +38,7 @@ public class ChestStealer extends Module {
                 Slot slot = handler.getSlot(i);
                 if (slot.hasItem()) {
                     empty = false;
-                    mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+                    mc.gameMode.handleContainerInput(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
                     lastClickTime = System.currentTimeMillis();
                     return; // One item per delay
                 }

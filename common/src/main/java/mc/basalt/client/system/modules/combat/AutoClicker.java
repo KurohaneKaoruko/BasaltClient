@@ -32,7 +32,7 @@ public class AutoClicker extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.screen != null) return;
+        if (mc.player == null || mc.gui.screen() != null) return;
         if (pauseOnUse.get() && mc.player.isUsingItem()) return;
 
         boolean shouldAttack = mc.options.keyAttack.isDown();

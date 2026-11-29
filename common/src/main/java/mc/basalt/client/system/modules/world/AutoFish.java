@@ -44,7 +44,7 @@ public class AutoFish extends Module {
             if (!autoSwitch.get()) return;
             int slot = findRodSlot();
             if (slot == -1) return;
-            mc.player.getInventory().selected = slot;
+            mc.player.getInventory().setSelectedSlot(slot);
             waitTimer = 5;
             return;
         }
@@ -60,7 +60,7 @@ public class AutoFish extends Module {
             // 抛竿
             if (!reeling) {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 waitTimer = 10;
             } else {
                 reeling = false;
@@ -73,7 +73,7 @@ public class AutoFish extends Module {
         if (hook.isInWater() && hook.tickCount > 20) {
             if (hook.getDeltaMovement().y < -reelSensitivity.get()) {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 reeling = true;
                 waitTimer = 10;
             }

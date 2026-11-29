@@ -1,7 +1,7 @@
 package mc.basalt.client.ui.hud.elements;
 
 import mc.basalt.client.ui.hud.HudElement;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 
 public class ArmorStatusElement extends HudElement {
@@ -17,7 +17,7 @@ public class ArmorStatusElement extends HudElement {
     }
 
     @Override
-    public void render(GuiGraphics context, float tickDelta) {
+    public void render(GuiGraphicsExtractor context, float tickDelta) {
         if (mc.player == null) {
             return;
         }
@@ -25,10 +25,10 @@ public class ArmorStatusElement extends HudElement {
         int offset = 0;
         // 头盔 → 靴子（索引 3 → 0）
         for (int i = 3; i >= 0; i--) {
-            ItemStack stack = mc.player.getInventory().armor.get(i);
+            ItemStack stack = mc.player.getInventory().getItem(36 + i);
             if (!stack.isEmpty()) {
-                context.renderItem(stack, getX() + offset, getY());
-                context.renderItemDecorations(mc.font, stack, getX() + offset, getY());
+                context.item(stack, getX() + offset, getY());
+                context.itemDecorations(mc.font, stack, getX() + offset, getY());
                 offset += 16;
             }
         }
@@ -39,7 +39,7 @@ public class ArmorStatusElement extends HudElement {
         int count = 0;
         if (mc.player != null) {
             for (int i = 0; i < 4; i++) {
-                if (!mc.player.getInventory().armor.get(i).isEmpty()) {
+                if (!mc.player.getInventory().getItem(36 + i).isEmpty()) {
                     count++;
                 }
             }

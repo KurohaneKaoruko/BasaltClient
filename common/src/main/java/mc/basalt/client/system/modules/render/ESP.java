@@ -75,7 +75,7 @@ public class ESP extends Module {
                 }
 
                 if (tracerLines.get()) {
-                    Vec3 eye = event.getCamera().getPosition();
+                    Vec3 eye = event.getCamera().position();
                     RenderUtils.drawLine(event.getMatrices(), event.getCamera(), eye, box.getCenter(), color);
                 }
             }

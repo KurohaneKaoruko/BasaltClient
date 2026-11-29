@@ -1,22 +1,28 @@
 package mc.basalt.client.mixin;
 
 import mc.basalt.client.BasaltClient;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.client.renderer.state.LightmapRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Fullbright：跳过 updateLightTexture（阻止暗光照贴图生成）。
- * turnOnLightLayer 正常运行（绑定光照贴图纹理），配合 getLightColor 拦截提供最大光照。
+ * Fullbright (Luminance)：在光照贴图渲染前把光照状态拉满（方块光/天空光/环境亮度全开），
+ * 26.3 的光照贴图由 LightmapRenderState 驱动，直接改状态即可，无需再拦截贴图生成。
  */
-@Mixin(LightTexture.class)
+@Mixin(Lightmap.class)
 public class MixinLightTexture {
-    @Inject(method = "updateLightTexture", at = @At("HEAD"), cancellable = true)
-    private void onUpdate(CallbackInfo ci) {
+    @Inject(method = "render", at = @At("HEAD"))
+    private void onRenderLightmap(LightmapRenderState state, CallbackInfo ci) {
         if (BasaltClient.FULLBRIGHT_ENABLED) {
-            ci.cancel();
+            state.needsUpdate = true;
+            state.blockFactor = 1.0F;
+            state.skyFactor = 1.0F;
+            state.brightness = 1.0F;
+            state.darknessEffectScale = 0.0F;
+            state.bossOverlayWorldDarkening = 0.0F;
         }
     }
 }

@@ -2,6 +2,7 @@ package mc.basalt.client.event.events;
 
 import mc.basalt.client.event.Event;
 import net.minecraft.client.Camera;
+import org.jetbrains.annotations.Nullable;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
@@ -12,11 +13,13 @@ public class Render3DEvent extends Event {
     private final PoseStack matrices;
     private final float tickDelta;
     private final Camera camera;
+    private final org.joml.Matrix4f fallbackViewMatrix;
 
     public Render3DEvent(PoseStack matrices, float tickDelta, Camera camera) {
         this.matrices = matrices;
         this.tickDelta = tickDelta;
         this.camera = camera;
+        this.fallbackViewMatrix = null;
     }
 
     public PoseStack getMatrices() {

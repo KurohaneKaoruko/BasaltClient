@@ -2,7 +2,6 @@ package mc.basalt.client.gui;
 
 import mc.basalt.client.utils.GuiUtil;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
@@ -10,13 +9,12 @@ import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.resources.Identifier;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -28,11 +26,10 @@ import java.util.Map;
 public class BasaltClickGUI extends Screen {
     public static final BasaltClickGUI INSTANCE = new BasaltClickGUI();
 
-    private static final ResourceLocation LOGO = ResourceLocation.fromNamespaceAndPath(BasaltClient.MOD_ID, "logo.png");
+    private static final Identifier LOGO = Identifier.fromNamespaceAndPath(BasaltClient.MOD_ID, "logo.png");
     private static final int LOGO_TEXTURE_WIDTH = 900;
     private static final int LOGO_TEXTURE_HEIGHT = 381;
     /** logo 纹理过滤只需设置一次（双线性 + mipmap，消除缩小采样锯齿）。 */
-    private static boolean logoFilterApplied;
 
     private static final int HEADER_BG = new Color(20, 20, 20, 230).getRGB();
     private static final int MODULE_BG_DISABLED = new Color(30, 30, 30, 180).getRGB();
@@ -76,7 +73,7 @@ public class BasaltClickGUI extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         // 自绘暗色遮罩。不调用 renderBackground：
         // 1.21.2+ 的模糊后处理为帧末延迟合成，会把本帧已绘制的面板等内容一并覆盖
         context.fill(0, 0, this.width, this.height, 0xC00E0E12);
@@ -106,7 +103,7 @@ public class BasaltClickGUI extends Screen {
             String headerLabel = (expanded ? "- " : "+ ") + category.name;
             Component headerText = Component.literal(headerLabel);
             int textWidth = font.width(headerText);
-            context.drawString(font, headerText, layout.x() + (CATEGORY_WIDTH - textWidth) / 2, layout.y() + 7, ACCENT_COLOR);
+            context.text(font, headerText, layout.x() + (CATEGORY_WIDTH - textWidth) / 2, layout.y() + 7, ACCENT_COLOR);
 
             if (!expanded) {
                 continue;
@@ -131,26 +128,26 @@ public class BasaltClickGUI extends Screen {
                 GuiUtil.border(context, layout.x(), moduleY, CATEGORY_WIDTH, MODULE_HEIGHT, BORDER_COLOR);
 
                 Component moduleText = Component.literal(Lang.moduleDisplayName(module));
-                int moduleTextColor = module.isEnabled() ? 0xFFFFFF : 0xAAAAAA;
-                context.drawString(font, moduleText, layout.x() + 6, moduleY + 5, moduleTextColor);
+                int moduleTextColor = module.isEnabled() ? 0xFFFFFFFF : 0xFFAAAAAA;
+                context.text(font, moduleText, layout.x() + 6, moduleY + 5, moduleTextColor);
 
                 String bindName = module.getKeyName();
                 Component bindText = Component.literal(bindName.equals("NONE") ? "-" : bindName);
                 int bindWidth = font.width(bindText);
-                context.drawString(font, bindText, layout.x() + CATEGORY_WIDTH - bindWidth - 4, moduleY + 5, 0x909090);
+                context.text(font, bindText, layout.x() + CATEGORY_WIDTH - bindWidth - 4, moduleY + 5, 0xFF909090);
 
                 moduleY += MODULE_HEIGHT + MODULE_GAP;
             }
         }
 
         if (tooltipText != null) {
-            context.renderTooltip(font, Component.literal(tooltipText), mouseX, mouseY);
+            context.setTooltipForNextFrame(Component.literal(tooltipText), mouseX, mouseY);
         }
 
         // 搜索输入框等原版控件
-        super.render(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
-        context.drawString(
+        context.text(
                 font,
                 Component.literal(Lang.get("左键: 开关  右键: 设置  中键: 绑定  标题: 折叠", "LMB: Toggle  RMB: Settings  MMB: Bind  Header: Collapse")),
                 10,
@@ -162,28 +159,28 @@ public class BasaltClickGUI extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
         // 顶栏功能按钮
         int searchWidth = Math.min(230, this.width - PANEL_X * 2);
         int themeX = PANEL_X + searchWidth + 6;
         int presetX = themeX + BUTTON_WIDTH + 4;
         int settingsX = presetX + BUTTON_WIDTH + 4;
-        if (button == 0 && mouseY >= 8 && mouseY <= 26) {
-            if (mouseX >= themeX && mouseX <= themeX + BUTTON_WIDTH) {
+        if (event.button() == 0 && event.y() >= 8 && event.y() <= 26) {
+            if (event.x() >= themeX && event.x() <= themeX + BUTTON_WIDTH) {
                 if (this.minecraft != null) {
-                    this.minecraft.setScreen(new ThemeScreen(this));
+                    this.minecraft.gui.setScreen(new ThemeScreen(this));
                 }
                 return true;
             }
-            if (mouseX >= presetX && mouseX <= presetX + BUTTON_WIDTH) {
+            if (event.x() >= presetX && event.x() <= presetX + BUTTON_WIDTH) {
                 if (this.minecraft != null) {
-                    this.minecraft.setScreen(new PresetScreen(this));
+                    this.minecraft.gui.setScreen(new PresetScreen(this));
                 }
                 return true;
             }
-            if (mouseX >= settingsX && mouseX <= settingsX + BUTTON_WIDTH) {
+            if (event.x() >= settingsX && event.x() <= settingsX + BUTTON_WIDTH) {
                 if (this.minecraft != null) {
-                    this.minecraft.setScreen(new GuiSettingsScreen(this));
+                    this.minecraft.gui.setScreen(new GuiSettingsScreen(this));
                 }
                 return true;
             }
@@ -195,7 +192,7 @@ public class BasaltClickGUI extends Screen {
             int headerX2 = layout.x() + CATEGORY_WIDTH;
             int headerY2 = layout.y() + HEADER_HEIGHT;
 
-            if (mouseX >= headerX1 && mouseX <= headerX2 && mouseY >= headerY1 && mouseY <= headerY2 && button == 0) {
+            if (event.x() >= headerX1 && event.x() <= headerX2 && event.y() >= headerY1 && event.y() <= headerY2 && event.button() == 0) {
                 categoryExpanded.put(layout.category(), !categoryExpanded.getOrDefault(layout.category(), true));
                 return true;
             }
@@ -206,23 +203,23 @@ public class BasaltClickGUI extends Screen {
 
             int moduleY = layout.y() + HEADER_HEIGHT + 1;
             for (Module module : layout.modules()) {
-                if (mouseX >= layout.x() && mouseX <= layout.x() + CATEGORY_WIDTH && mouseY >= moduleY && mouseY <= moduleY + MODULE_HEIGHT) {
-                    if (button == 0) {
+                if (event.x() >= layout.x() && event.x() <= layout.x() + CATEGORY_WIDTH && event.y() >= moduleY && event.y() <= moduleY + MODULE_HEIGHT) {
+                    if (event.button() == 0) {
                         module.toggle();
                         return true;
                     }
 
-                    if (button == 1) {
+                    if (event.button() == 1) {
                         if (minecraft != null) {
-                            minecraft.setScreen(new ModuleSettingsScreen(module, this));
+                            minecraft.gui.setScreen(new ModuleSettingsScreen(module, this));
                         }
                         return true;
                     }
 
-                    if (button == 2) {
+                    if (event.button() == 2) {
                         // 中键：直接进入按键绑定模式
                         if (minecraft != null) {
-                            minecraft.setScreen(new ModuleSettingsScreen(module, this, true));
+                            minecraft.gui.setScreen(new ModuleSettingsScreen(module, this, true));
                         }
                         return true;
                     }
@@ -231,14 +228,14 @@ public class BasaltClickGUI extends Screen {
             }
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubled);
     }
 
     /** 顶栏文字按钮。 */
-    private void drawTopButton(GuiGraphics context, int x, int y, String label, boolean hover) {
+    private void drawTopButton(GuiGraphicsExtractor context, int x, int y, String label, boolean hover) {
         context.fill(x, y, x + BUTTON_WIDTH, y + 18, hover ? MODULE_BG_ENABLED_START : HEADER_BG);
         GuiUtil.border(context, x, y, BUTTON_WIDTH, 18, hover ? ThemeManager.get().accent() : BORDER_COLOR);
-        context.drawString(font, Component.literal(label), x + (BUTTON_WIDTH - font.width(label)) / 2, y + 5,
+        context.text(font, Component.literal(label), x + (BUTTON_WIDTH - font.width(label)) / 2, y + 5,
                 hover ? 0xFFFFFFFF : 0xFFC8C8D0);
     }
 
@@ -291,7 +288,7 @@ public class BasaltClickGUI extends Screen {
                 .toList();
     }
 
-    private void drawLogo(GuiGraphics context) {
+    private void drawLogo(GuiGraphicsExtractor context) {
         int maxLogoSize = 150;
         int margin = 8;
         int logoWidth;
@@ -305,25 +302,7 @@ public class BasaltClickGUI extends Screen {
             logoWidth = Math.max(1, (int) Math.round((double) maxLogoSize * LOGO_TEXTURE_WIDTH / LOGO_TEXTURE_HEIGHT));
         }
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-
-        // 为 logo 纹理启用双线性过滤（仅需一次）。注意不能开 mipmap：
-        // 1.21.4 的上传路径未生成 mipmap 层级，采样不完整纹理会导致 logo 整体不可见
-        if (minecraft != null && !logoFilterApplied) {
-            try {
-                AbstractTexture texture = minecraft.getTextureManager().getTexture(LOGO);
-                RenderSystem.bindTexture(texture.getId());
-                texture.setFilter(true, false);
-                logoFilterApplied = true;
-            } catch (Exception ignored) {
-                // 纹理尚未就绪时下一帧重试
-            }
-        }
-
-        // 1.21.4 blit 参数顺序: (x, y, u, v, uWidth, vHeight, regionW, regionH, texW, texH)
-        // u/v 为浮点且在宽高之前——顺序错误会静默采样越界区域导致不可见
+        // 26.3：blit 直接用 Identifier，混合与采样由 GUI 管线管理，无需手动 RenderSystem 状态
         context.blit(
                 LOGO,
                 this.width - logoWidth - margin,
@@ -333,17 +312,13 @@ public class BasaltClickGUI extends Screen {
                 0.0f,
                 0.0f,
                 LOGO_TEXTURE_WIDTH,
-                LOGO_TEXTURE_HEIGHT,
-                LOGO_TEXTURE_WIDTH,
                 LOGO_TEXTURE_HEIGHT
         );
-
-        RenderSystem.disableBlend();
     }
 
     /** 禁用原版背景（毛玻璃为帧末延迟合成，会覆盖 GUI 内容）。 */
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override

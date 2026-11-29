@@ -48,7 +48,7 @@ public class AutoDoor extends Module {
         }
 
         // 仅在行走时触发
-        if (mc.player.input.forwardImpulse <= 0 && !mc.options.keyUp.isDown()) return;
+        if (!mc.player.input.keyPresses.forward() && !mc.options.keyUp.isDown()) return;
 
         // 视线射线检测门
         Vec3 eye = mc.player.getEyePosition();
@@ -68,7 +68,7 @@ public class AutoDoor extends Module {
         if (state.getValue(DoorBlock.OPEN) || state.getValue(TrapDoorBlock.OPEN)) return;
 
         if (mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit).consumesAction()) {
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
             delay = 10;
         }
     }

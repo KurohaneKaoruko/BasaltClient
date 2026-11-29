@@ -21,7 +21,7 @@ public class AntiHunger extends Module {
             if (action == ServerboundPlayerCommandPacket.Action.START_SPRINTING
                     || action == ServerboundPlayerCommandPacket.Action.STOP_SPRINTING) {
                 // 仅当玩家真的在移动时放行，静止时拦截
-                if (mc.player.input.forwardImpulse == 0 && mc.player.input.leftImpulse == 0) {
+                if (!mc.player.input.keyPresses.forward() && !mc.player.input.keyPresses.left()) {
                     event.cancel();
                 }
             }

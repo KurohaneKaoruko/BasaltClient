@@ -43,8 +43,8 @@ public class AutoMine extends Module {
         // 自动切工具
         if (switchTool.get()) {
             int bestSlot = findBestTool(state);
-            if (bestSlot != -1 && mc.player.getInventory().selected != bestSlot) {
-                mc.player.getInventory().selected = bestSlot;
+            if (bestSlot != -1 && mc.player.getInventory().getSelectedSlot() != bestSlot) {
+                mc.player.getInventory().setSelectedSlot(bestSlot);
             }
         }
 

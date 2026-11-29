@@ -7,7 +7,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 public class AutoTotem extends Module {
     /** InventoryMenu 中的副手槽位编号。 */
@@ -24,7 +24,7 @@ public class AutoTotem extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.gameMode == null || mc.screen != null) {
+        if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) {
             return;
         }
 
@@ -43,9 +43,9 @@ public class AutoTotem extends Module {
 
         int syncId = mc.player.inventoryMenu.containerId;
         // 拿起图腾 → 放入副手 → 将原副手物品放回图腾原来的格子
-        mc.gameMode.handleInventoryMouseClick(syncId, slot, 0, ClickType.PICKUP, mc.player);
-        mc.gameMode.handleInventoryMouseClick(syncId, OFFHAND_SLOT, 0, ClickType.PICKUP, mc.player);
-        mc.gameMode.handleInventoryMouseClick(syncId, slot, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, slot, 0, ContainerInput.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, OFFHAND_SLOT, 0, ContainerInput.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(syncId, slot, 0, ContainerInput.PICKUP, mc.player);
     }
 
     private int findTotemSlot() {

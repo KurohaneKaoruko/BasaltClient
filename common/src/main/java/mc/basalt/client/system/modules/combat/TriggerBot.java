@@ -18,7 +18,7 @@ public class TriggerBot extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.gameMode == null || mc.screen != null) {
+        if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) {
             return;
         }
 
@@ -33,6 +33,6 @@ public class TriggerBot extends Module {
         }
 
         mc.gameMode.attack(mc.player, hit.getEntity());
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
     }
 }

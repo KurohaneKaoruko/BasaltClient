@@ -6,7 +6,7 @@ import mc.basalt.client.ui.hud.elements.ArmorStatusElement;
 import mc.basalt.client.ui.hud.elements.InfoElement;
 import mc.basalt.client.ui.hud.elements.WatermarkElement;
 import mc.basalt.client.ui.notifications.NotificationManager;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +37,7 @@ public class HudManager {
                 .orElse(null);
     }
 
-    public void render(GuiGraphics context, float tickDelta) {
+    public void render(GuiGraphicsExtractor context, float tickDelta) {
         int screenWidth = context.guiWidth();
         int screenHeight = context.guiHeight();
         boolean editor = HudEditorScreen.isActive();

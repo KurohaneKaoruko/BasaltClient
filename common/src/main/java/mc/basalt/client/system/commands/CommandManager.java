@@ -86,10 +86,9 @@ public class CommandManager {
     public static void addChatMessage(String message) {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.displayClientMessage(
+            client.player.sendSystemMessage(
                     Component.literal("[Basalt] ").withStyle(ChatFormatting.GRAY)
-                            .append(Component.literal(message).withStyle(ChatFormatting.WHITE)),
-                    false
+                            .append(Component.literal(message).withStyle(ChatFormatting.WHITE))
             );
         }
     }

@@ -6,22 +6,18 @@ import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 
+/**
+ * 26.3：名牌改为 Gizmo 文本（世界坐标、引擎公告板、透视可见），不再手写矩阵与 drawInBatch。
+ */
 public class Nametags extends Module {
-    private static final int BACKGROUND_COLOR = 0x75000000;
-    private static final int FULL_LIGHT = 0xF000F0;
-
     private final DoubleSetting scale = new DoubleSetting("缩放", 1.0, 0.5, 3.0, 0.1);
     private final BooleanSetting showHealth = new BooleanSetting("显示血量", true);
     private final BooleanSetting showDistance = new BooleanSetting("显示距离", false);
@@ -37,13 +33,9 @@ public class Nametags extends Module {
 
     @EventHandler
     public void onRender3D(Render3DEvent event) {
-        if (mc.player == null || mc.level == null || mc.font == null) {
+        if (mc.player == null || mc.level == null) {
             return;
         }
-
-        MultiBufferSource.BufferSource immediate = mc.renderBuffers().bufferSource();
-        Vec3 camPos = event.getCamera().getPosition();
-        float delta = event.getGameTimeDeltaPartialTick();
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity == mc.player || !entity.isAlive()) {
@@ -55,46 +47,29 @@ public class Nametags extends Module {
                 continue;
             }
 
-            Vec3 lerped = entity.getPosition(delta);
-            double tagY = lerped.y + entity.getBbHeight() + 0.4;
+            Vec3 pos = entity.position();
+            float textScale = 0.02f * scale.get().floatValue();
+            Vec3 base = new Vec3(pos.x, pos.y + entity.getBbHeight() + 0.4, pos.z);
 
-            event.getMatrices().pushPose();
-            event.getMatrices().translate(lerped.x - camPos.x, tagY - camPos.y, lerped.z - camPos.z);
-            // 撤销相机旋转 → 始终面向屏幕（公告板）
-            event.getMatrices().mulPose(event.getCamera().rotation().conjugate(new Quaternionf()));
-            float s = 0.025f * scale.get().floatValue();
-            event.getMatrices().scale(-s, -s, s);
-            Matrix4f matrix = event.getMatrices().last().pose();
-
-            Font font = mc.font;
             String name = entity.getDisplayName().getString();
-            int nameWidth = font.width(name);
-            font.drawInBatch(Component.literal(name), -nameWidth / 2f, 0, 0xFFFFFFFF, true,
-                    matrix, immediate, Font.DisplayMode.SEE_THROUGH, BACKGROUND_COLOR, FULL_LIGHT);
+            TextGizmo.Style style = TextGizmo.Style.forColorAndCentered(0xFFFFFFFF).withScale(textScale);
+            Gizmos.billboardText(name, base, style).setAlwaysOnTop();
 
-            int lineY = 10;
+            Vec3 linePos = base.add(0, 0.25 * textScale * 20, 0);
 
             if (showHealth.get() && entity instanceof LivingEntity living) {
                 float health = living.getHealth();
                 float max = Math.max(1.0f, living.getMaxHealth());
                 String hp = String.format("%.0f / %.0f HP", health, max);
-                int hpWidth = font.width(hp);
-                font.drawInBatch(Component.literal(hp), -hpWidth / 2f, lineY, healthColor(health / max), true,
-                        matrix, immediate, Font.DisplayMode.SEE_THROUGH, BACKGROUND_COLOR, FULL_LIGHT);
-                lineY += 10;
+                Gizmos.billboardText(hp, linePos, TextGizmo.Style.forColorAndCentered(healthColor(health / max)).withScale(textScale)).setAlwaysOnTop();
+                linePos = linePos.add(0, 0.25 * textScale * 20, 0);
             }
 
             if (showDistance.get()) {
                 String dist = String.format("%.1fm", mc.player.distanceTo(entity));
-                int distWidth = font.width(dist);
-                font.drawInBatch(Component.literal(dist), -distWidth / 2f, lineY, 0xFFB0B0B0, true,
-                        matrix, immediate, Font.DisplayMode.SEE_THROUGH, BACKGROUND_COLOR, FULL_LIGHT);
+                Gizmos.billboardText(dist, linePos, TextGizmo.Style.forColorAndCentered(0xFFB0B0B0).withScale(textScale)).setAlwaysOnTop();
             }
-
-            event.getMatrices().popPose();
         }
-
-        immediate.endBatch();
     }
 
     private int healthColor(float fraction) {

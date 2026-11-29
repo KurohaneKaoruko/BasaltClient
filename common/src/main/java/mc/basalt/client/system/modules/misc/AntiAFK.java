@@ -30,7 +30,7 @@ public class AntiAFK extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.screen != null) {
+        if (mc.player == null || mc.gui.screen() != null) {
             return;
         }
 
@@ -58,7 +58,7 @@ public class AntiAFK extends Module {
                     mc.player.jumpFromGround();
                 }
             }
-            default -> mc.player.swing(InteractionHand.MAIN_HAND);
+            default -> mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
         }
     }
 }

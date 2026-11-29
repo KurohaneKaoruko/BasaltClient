@@ -36,18 +36,18 @@ public class Scaffold extends Module {
             if (slot == -1)
                 return;
 
-            int prevSlot = mc.player.getInventory().selected;
-            mc.player.getInventory().selected = slot;
+            int prevSlot = mc.player.getInventory().getSelectedSlot();
+            mc.player.getInventory().setSelectedSlot(slot);
 
             // Simple placement logic
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
                     new Vec3(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5),
                     Direction.UP, pos, false));
 
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
 
             // Switch back (silent switch would be better but requires packets)
-            mc.player.getInventory().selected = prevSlot;
+            mc.player.getInventory().setSelectedSlot(prevSlot);
         }
     }
 

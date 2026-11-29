@@ -18,7 +18,7 @@ public class NeoForgePlatform implements Platform {
 
     public NeoForgePlatform(IEventBus modEventBus) {
         // 仅物理客户端初始化（专用服务器不加载客户端类）
-        if (FMLEnvironment.dist != Dist.CLIENT) {
+        if (FMLEnvironment.getDist() != Dist.CLIENT) {
             return;
         }
         modEventBus.addListener(this::onRegisterKeyMappings);

@@ -18,7 +18,7 @@ public class HudCommand extends Command {
         }
 
         if (BasaltClient.MC != null && BasaltClient.MC.player != null) {
-            BasaltClient.MC.setScreen(new HudEditorScreen());
+            BasaltClient.MC.gui.setScreen(new HudEditorScreen());
         }
     }
 }

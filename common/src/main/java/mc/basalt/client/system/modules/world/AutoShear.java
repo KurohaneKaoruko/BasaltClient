@@ -6,7 +6,7 @@ import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.DoubleSetting;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.item.Items;
 
 public class AutoShear extends Module {
@@ -42,8 +42,8 @@ public class AutoShear extends Module {
             if (!sheep.readyForShearing()) continue;
             if (mc.player.distanceToSqr(sheep) > range.get() * range.get()) continue;
 
-            if (mc.gameMode.interact(mc.player, sheep, InteractionHand.MAIN_HAND).consumesAction()) {
-                mc.player.swing(InteractionHand.MAIN_HAND);
+            if (mc.gameMode.interact(mc.player, sheep, new net.minecraft.world.phys.EntityHitResult(sheep), InteractionHand.MAIN_HAND).consumesAction()) {
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                 delay = 6;
                 return;
             }

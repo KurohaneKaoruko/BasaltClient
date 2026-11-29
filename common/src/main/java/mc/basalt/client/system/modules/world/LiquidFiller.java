@@ -50,7 +50,7 @@ public class LiquidFiller extends Module {
         int slot = findBlockSlot();
         if (slot == -1) return;
         if (!keepHotbar.get()) {
-            mc.player.getInventory().selected = slot;
+            mc.player.getInventory().setSelectedSlot(slot);
         }
 
         BlockPos center = mc.player.blockPosition();
@@ -74,7 +74,7 @@ public class LiquidFiller extends Module {
                 BlockHitResult hit = new BlockHitResult(
                         Vec3.atCenterOf(pos), dir.getOpposite(), neighbor, false);
                 if (mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit).consumesAction()) {
-                    mc.player.swing(InteractionHand.MAIN_HAND);
+                    mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
                     delay = 2;
                     return;
                 }
@@ -85,7 +85,7 @@ public class LiquidFiller extends Module {
     private int findBlockSlot() {
         if (keepHotbar.get()) {
             ItemStack stack = mc.player.getMainHandItem();
-            return stack.getItem() instanceof BlockItem ? mc.player.getInventory().selected : -1;
+            return stack.getItem() instanceof BlockItem ? mc.player.getInventory().getSelectedSlot() : -1;
         }
         for (int i = 0; i < 9; i++) {
             if (mc.player.getInventory().getItem(i).getItem() instanceof BlockItem) return i;
