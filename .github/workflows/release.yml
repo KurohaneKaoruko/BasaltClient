@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-24.04
@@ -24,25 +28,49 @@ jobs:
           java-version: '21'
           distribution: 'microsoft'
 
+      - name: validate release version before building
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 -B scripts/test_verify_release.py
+          python3 scripts/verify_release.py --tag "$TAG" --properties-only
+
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
 
       - name: build mod jars
         run: ./gradlew build
 
+      - name: validate packaged versions
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 scripts/verify_release.py --tag "$TAG"
+
       - name: create release with mod files
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" \
-            --title "玄武岩CLIENT $TAG" \
-            --notes "自动构建发布。
-          ## 文件说明
-          - \`basalt-client-fabric-*.jar\` — Fabric 版（需要 Fabric Loader + Fabric API）
-          - \`basalt-client-neoforge-*.jar\` — NeoForge 版
+          VERSION="${TAG#v}"
+          NOTES="docs/releases/$VERSION.md"
+          if [ ! -f "$NOTES" ]; then
+            NOTES="$RUNNER_TEMP/release-notes.md"
+            printf '%s\n' "适用于 Minecraft ${VERSION#*+}。" \
+              '' '选择对应加载器的 jar 放入 `.minecraft/mods`；Fabric 版需要 Fabric API。' > "$NOTES"
+          fi
+          gh release create "$TAG" --verify-tag --latest \
+            --title "玄武岩CLIENT $TAG" --notes-file "$NOTES" \
+            "fabric/build/libs/basalt-client-fabric-$VERSION.jar" \
+            "neoforge/build/libs/basalt-client-neoforge-$VERSION.jar"
 
-          ## 安装
-          将对应加载器的 jar 放入 \`.minecraft/mods\` 即可。" \
-            fabric/build/libs/basalt-client-fabric-*.jar \
-            neoforge/build/libs/basalt-client-neoforge-*.jar
+      - name: verify published downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          gh release download "$TAG" --pattern "basalt-client-*-$VERSION.jar" --dir "$RUNNER_TEMP/published"
+          python3 scripts/verify_release.py --tag "$TAG" --artifacts-dir "$RUNNER_TEMP/published"
+          for LOADER in fabric neoforge; do
+            cmp "$LOADER/build/libs/basalt-client-$LOADER-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-$LOADER-$VERSION.jar"
+          done

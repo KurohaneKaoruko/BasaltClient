@@ -1,0 +1,114 @@
+# Rebuild the two historical 0.6.0 releases with corrected package versions.
+name: repair release versions
+
+on:
+  push:
+    tags: ['repair-v0.6.0']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repair-v0.6.0
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - minecraft: '1.21.1'
+            source: bb7b96c3ec90a37f2dc039b033a369f506290ce9
+            old_version: '0.5.0+1.21.1'
+          - minecraft: '1.21.4'
+            source: e7e14d7ecd1300ab46abf9e4be65c79c25c6d4ac
+            old_version: '0.5.1+1.21.4'
+    env:
+      TAG: v0.6.0+${{ matrix.minecraft }}
+      VERSION: 0.6.0+${{ matrix.minecraft }}
+      OLD_VERSION: ${{ matrix.old_version }}
+      EXPECTED_SOURCE: ${{ matrix.source }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: checkout release verification tools
+        uses: actions/checkout@v4
+
+      - name: checkout original release source
+        uses: actions/checkout@v4
+        with:
+          ref: v0.6.0+${{ matrix.minecraft }}
+          path: release-source
+
+      - name: validate original gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: setup jdk
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'microsoft'
+
+      - name: correct only the original source package version
+        run: |
+          test "$(git -C release-source rev-parse HEAD)" = "$EXPECTED_SOURCE"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path('release-source/gradle.properties')
+          original = path.read_text(encoding='utf-8')
+          old = 'mod_version=' + os.environ['OLD_VERSION']
+          if original.splitlines().count(old) != 1:
+              raise SystemExit('Unexpected original mod version; refusing to repair')
+          path.write_text(original.replace(old, 'mod_version=' + os.environ['VERSION']), encoding='utf-8')
+          PY
+          python3 -B scripts/test_verify_release.py
+          python3 scripts/verify_release.py --tag "$TAG" --root release-source --properties-only
+
+      - name: rebuild historical source
+        working-directory: release-source
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build
+
+      - name: verify corrected jars
+        run: python3 scripts/verify_release.py --tag "$TAG" --root release-source
+
+      - name: upload and verify corrected assets before removing old ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            "release-source/fabric/build/libs/basalt-client-fabric-$VERSION.jar" \
+            "release-source/neoforge/build/libs/basalt-client-neoforge-$VERSION.jar"
+          gh release download "$TAG" --pattern "basalt-client-*-$VERSION.jar" --dir "$RUNNER_TEMP/published"
+          python3 scripts/verify_release.py --tag "$TAG" --root release-source --artifacts-dir "$RUNNER_TEMP/published"
+          for LOADER in fabric neoforge; do
+            cmp "release-source/$LOADER/build/libs/basalt-client-$LOADER-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-$LOADER-$VERSION.jar"
+          done
+
+      - name: remove wrong-version attachments and record the repair
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[].name' > "$RUNNER_TEMP/assets.txt"
+          while IFS= read -r ASSET; do
+            case "$ASSET" in
+              "basalt-client-fabric-$OLD_VERSION.jar"|"basalt-client-neoforge-$OLD_VERSION.jar")
+                gh release delete-asset "$TAG" "$ASSET" --yes ;;
+            esac
+          done < "$RUNNER_TEMP/assets.txt"
+          gh release view "$TAG" --json body --jq '.body' > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '0.6.0 版本标识修复' "$RUNNER_TEMP/notes.md"; then
+            cat >> "$RUNNER_TEMP/notes.md" <<EOF
+
+          ## 0.6.0 版本标识修复
+
+          原附件误用了 $OLD_VERSION 的包名与模组版本号，现已从原标签源码重新构建为 $VERSION，并验证两个加载器的下载文件与包内版本一致。请重新下载正确的附件替换旧文件。
+
+          本次只修正打包版本，源码基于原始提交 $EXPECTED_SOURCE；历史标签保持不变。
+          EOF
+          fi
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest=false

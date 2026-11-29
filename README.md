@@ -208,9 +208,10 @@ ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键
 
 ## 自动发布（GitHub Actions）
 
-- **推送 `v*` 标签**（如 `v0.3.3+1.21.4`）自动触发 `release` 工作流：构建双加载器 jar 并创建 GitHub Release 附上文件，用户直接下载放入 `mods` 即可使用
+- **推送 `v*` 标签**（如 `v0.7.2+1.21.1`）自动触发 `release` 工作流：先检查标签与 `gradle.properties` 的版本一致，再构建双加载器 jar 并验证包内版本，最后创建 GitHub Release 附上对应版本的两个文件；上传后重新下载并比对内容
 - 日常推送 / PR 由 `build` 工作流做编译验证，产物可在 Action 页面下载
 - 发布流程：本地验证 → 更新版本号 → 提交 → `git tag v<版本>+<MC版本> && git push --tags`
+- `scripts/verify_release.py --tag v<版本>+<MC版本>` 可在本地校验包名、Fabric 元数据、NeoForge manifest 与 Minecraft 版本；历史 `0.6.0` 的错误版本附件由独立修复工作流从原标签源码重建，仅修正打包版本并保留历史标签
 
 ## 声明
 
