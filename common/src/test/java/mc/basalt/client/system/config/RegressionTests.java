@@ -21,6 +21,7 @@ import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.ui.widget.ClickGuiLayout;
 import mc.basalt.client.utils.ScaffoldPlacement;
 import mc.basalt.client.utils.HotbarSelection;
+import mc.basalt.client.utils.InventoryActions;
 import mc.basalt.client.system.modules.player.AutoMine;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -28,6 +29,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -70,6 +74,7 @@ public final class RegressionTests {
         layout();
         scaffold();
         hotbarSelection();
+        inventorySelection();
         Path directory = Files.createTempDirectory("basalt-regression-");
         try {
             files(directory);
@@ -218,6 +223,56 @@ public final class RegressionTests {
         expect(IllegalArgumentException.class, () -> ConfigValues.integer(object("{\"x\":1.5}").get("x")));
         expect(IllegalArgumentException.class, () -> ConfigValues.integer(object("{\"x\":2147483648}").get("x")));
         expect(IllegalArgumentException.class, () -> ConfigValues.string(JsonNull.INSTANCE));
+    }
+
+    private static void inventorySelection() {
+        SimpleContainer inventory = new SimpleContainer(46);
+        List<Slot> slots = new ArrayList<>();
+        for (int i = 0; i < 46; i++) slots.add(new Slot(inventory, i, 0, 0));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.HEAD) == -1, "Empty inventory has no armor upgrade");
+        for (int source : List.of(9, 35, 36, 44)) {
+            inventory.setItem(source, new ItemStack(Items.DIAMOND_HELMET));
+            check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.HEAD) == source,
+                    "Armor selection uses menu slot IDs in both main inventory and hotbar: " + source);
+            inventory.setItem(source, ItemStack.EMPTY);
+        }
+        inventory.setItem(5, new ItemStack(Items.IRON_HELMET));
+        inventory.setItem(44, new ItemStack(Items.DIAMOND_HELMET));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.HEAD) == 44, "Better armor replaces an occupied armor slot");
+        inventory.setItem(5, new ItemStack(Items.DIAMOND_HELMET));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.HEAD) == -1, "Equal armor does not cause repeated swaps");
+        inventory.setItem(5, new ItemStack(Items.NETHERITE_HELMET));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.HEAD) == -1, "Armor selection never downgrades an equipped piece");
+        inventory.clearContent();
+        for (int source : List.of(0, 1, 4, 5, 8, 45)) {
+            inventory.setItem(source, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        }
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.CHEST) == -1,
+                "Crafting, equipped armor and offhand slots are never used as storage candidates");
+        inventory.clearContent();
+        for (var type : List.of(EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD)) {
+            var armor = switch (type) {
+                case FEET -> Items.DIAMOND_BOOTS;
+                case LEGS -> Items.DIAMOND_LEGGINGS;
+                case CHEST -> Items.DIAMOND_CHESTPLATE;
+                default -> Items.DIAMOND_HELMET;
+            };
+            inventory.setItem(9, new ItemStack(armor));
+            check(InventoryActions.bestArmorSlot(slots, type) == 9, "Recognize armor for " + type);
+            inventory.setItem(InventoryActions.armorSlot(type), new ItemStack(armor));
+            check(InventoryActions.bestArmorSlot(slots, type) == -1, "Compare the correct equipped menu slot for " + type);
+            inventory.clearContent();
+        }
+        inventory.setItem(6, new ItemStack(Items.ELYTRA));
+        inventory.setItem(36, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.CHEST) == -1, "Preserve an equipped elytra");
+        inventory.setItem(5, new ItemStack(Items.CARVED_PUMPKIN));
+        inventory.setItem(37, new ItemStack(Items.NETHERITE_HELMET));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.HEAD) == -1, "Preserve an intentionally equipped non-armor head item");
+        inventory.clearContent();
+        inventory.setItem(9, new ItemStack(Items.WOLF_ARMOR));
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.FEET) == -1, "Animal body armor cannot be equipped as player boots");
+        check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.BODY) == -1, "Body armor is outside player armor slots");
     }
 
     private static void layout() {

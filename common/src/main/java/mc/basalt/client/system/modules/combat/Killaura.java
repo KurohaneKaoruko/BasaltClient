@@ -21,8 +21,7 @@ import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.Panda;
 import net.minecraft.world.entity.monster.EnderMan;
-import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
@@ -216,7 +215,7 @@ public class Killaura extends Module {
             if (!players.get()) return false;
             if (player.isCreative()) return false;
             if (shieldMode.get().equals("忽略") && player.isBlocking()) return false;
-        } else if (entity instanceof Monster) {
+        } else if (entity instanceof Enemy) {
             if (!mobs.get()) return false;
         } else if (entity instanceof Animal) {
             if (!animals.get()) return false;
@@ -238,8 +237,8 @@ public class Killaura extends Module {
     }
 
     private static boolean isNeutralMob(LivingEntity entity) {
-        // 这些生物没有统一实现 NeutralMob；按完整家族过滤，包含洞穴蜘蛛和行商羊驼。
-        return entity instanceof NeutralMob || entity instanceof Piglin || entity instanceof Spider
+        // 蜘蛛与洞穴蜘蛛按怪物处理；其余中立家族仍需要显式开启攻击。
+        return entity instanceof NeutralMob || entity instanceof Piglin
                 || entity instanceof Goat || entity instanceof Panda || entity instanceof Llama;
     }
 

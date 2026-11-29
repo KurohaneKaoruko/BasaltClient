@@ -9,7 +9,7 @@ import mc.basalt.client.system.settings.DoubleSetting;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -67,7 +67,7 @@ public class AimAssist extends Module {
 
             if (entity instanceof Player) {
                 if (!players.get()) continue;
-            } else if (entity instanceof Monster) {
+            } else if (entity instanceof Enemy) {
                 if (!mobs.get()) continue;
             } else {
                 continue;
