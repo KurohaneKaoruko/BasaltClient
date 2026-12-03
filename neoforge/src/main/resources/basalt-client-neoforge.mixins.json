@@ -21,6 +21,8 @@
 		"MixinLightTexture",
 		"MixinGui",
 		"MixinCamera",
+		"MixinFogRenderer",
+		"MixinScreenEffectRenderer",
 		"MixinDeltaTracker",
 		"MixinClientPacketListener",
 		"IMinecraftAccessor",

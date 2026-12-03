@@ -8,6 +8,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
 
 public class FabricPlatform implements ClientModInitializer, Platform {
     @Override
@@ -35,5 +37,16 @@ public class FabricPlatform implements ClientModInitializer, Platform {
     @Override
     public void registerKeyMapping(KeyMapping mapping) {
         KeyBindingHelper.registerKeyBinding(mapping);
+    }
+
+    @Override
+    public List<ModInfo> getLoadedMods() {
+        return FabricLoader.getInstance().getAllMods().stream()
+                .map(container -> {
+                    var metadata = container.getMetadata();
+                    return new ModInfo(metadata.getId(), metadata.getName(),
+                            metadata.getVersion().getFriendlyString(), metadata.getDescription());
+                })
+                .collect(Collectors.toList());
     }
 }

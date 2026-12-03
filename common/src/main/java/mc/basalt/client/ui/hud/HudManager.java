@@ -14,6 +14,8 @@ import java.util.List;
 public class HudManager {
     private static final HudManager INSTANCE = new HudManager();
     private final List<HudElement> elements = new ArrayList<>();
+    private boolean visible = true;
+    private boolean notificationsVisible = true;
 
     public static HudManager get() {
         return INSTANCE;
@@ -37,6 +39,22 @@ public class HudManager {
                 .orElse(null);
     }
 
+    public boolean isVisible() {
+        return visible;
+    }
+
+    public void setVisible(boolean visible) {
+        this.visible = visible;
+    }
+
+    public boolean isNotificationsVisible() {
+        return notificationsVisible;
+    }
+
+    public void setNotificationsVisible(boolean notificationsVisible) {
+        this.notificationsVisible = notificationsVisible;
+    }
+
     public void render(GuiGraphics context, float tickDelta) {
         int screenWidth = context.guiWidth();
         int screenHeight = context.guiHeight();
@@ -46,11 +64,13 @@ public class HudManager {
             // 每帧根据锚点+偏移重算位置，窗口尺寸变化时自动保持正确布局
             element.updatePosition(screenWidth, screenHeight);
             // 编辑器中即使隐藏的元素也要显示
-            if (element.isEnabled() || editor) {
+            if ((visible && element.isEnabled()) || editor) {
                 element.render(context, tickDelta);
             }
         }
 
-        NotificationManager.render(context);
+        if (notificationsVisible && (visible || editor)) {
+            NotificationManager.render(context);
+        }
     }
 }

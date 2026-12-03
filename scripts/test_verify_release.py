@@ -13,8 +13,10 @@ class ReleaseValidationTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
 
-    def artifact(self, loader, embedded_version="0.6.0+1.21.1", minecraft="1.21.1", fixture=False, manifest_version=None):
-        path = self.root / f"basalt-client-{loader}-0.6.0+1.21.1.jar"
+    def artifact(self, loader, embedded_version=None, minecraft="1.21.1", fixture=False, manifest_version=None):
+        expected_version = "0.6.0+1.20.1" if loader == "forge" else "0.6.0+1.21.1"
+        embedded_version = embedded_version or expected_version
+        path = self.root / f"basalt-client-{loader}-{expected_version}.jar"
         with ZipFile(path, "w") as jar:
             jar.writestr("mc/basalt/client/BasaltClient.class", b"fixture")
             if fixture:
@@ -22,6 +24,15 @@ class ReleaseValidationTests(unittest.TestCase):
             if loader == "fabric":
                 jar.writestr("fabric.mod.json", json.dumps({"id": "basalt-client", "version": embedded_version,
                                                            "depends": {"minecraft": f"~{minecraft}"}}))
+            elif loader == "forge":
+                jar.writestr("META-INF/mods.toml", f'''[[mods]]
+modId = "basaltclient"
+version = "{embedded_version}"
+[[dependencies.basaltclient]]
+modId = "minecraft"
+versionRange = "[1.20.1,1.20.2)"
+''')
+                jar.writestr("META-INF/MANIFEST.MF", f"Manifest-Version: 1.0\r\nImplementation-Version: {manifest_version or embedded_version}\r\n")
             else:
                 jar.writestr("META-INF/neoforge.mods.toml", f'''[[mods]]
 modId = "basaltclient"
@@ -34,14 +45,15 @@ versionRange = "[{minecraft},1.22)"
         return path
 
     def test_accepts_matching_loader_metadata(self):
-        for loader in ("fabric", "neoforge"):
+        for loader in ("fabric", "neoforge", "forge"):
             with self.subTest(loader=loader):
                 self.assertEqual(len(verify_artifact(self.artifact(loader), loader, "0.6.0+1.21.1", "1.21.1")), 64)
 
     def test_rejects_old_jar_renamed_to_release_version(self):
-        for loader in ("fabric", "neoforge"):
+        for loader in ("fabric", "neoforge", "forge"):
             with self.subTest(loader=loader), self.assertRaisesRegex(ValueError, "version mismatch"):
-                verify_artifact(self.artifact(loader, "0.5.0+1.21.1"), loader, "0.6.0+1.21.1", "1.21.1")
+                old_version = "0.5.0+1.20.1" if loader == "forge" else "0.5.0+1.21.1"
+                verify_artifact(self.artifact(loader, old_version), loader, "0.6.0+1.21.1", "1.21.1")
 
     def test_checks_neoforge_manifest_indirection(self):
         path = self.artifact("neoforge", "${file.jarVersion}", manifest_version="0.6.0+1.21.1")
@@ -49,6 +61,13 @@ versionRange = "[{minecraft},1.22)"
         path = self.artifact("neoforge", "${file.jarVersion}", manifest_version="0.5.0+1.21.1")
         with self.assertRaisesRegex(ValueError, "manifest version mismatch"):
             verify_artifact(path, "neoforge", "0.6.0+1.21.1", "1.21.1")
+
+    def test_checks_forge_manifest_and_metadata(self):
+        path = self.artifact("forge")
+        verify_artifact(path, "forge", "0.6.0+1.21.1", "1.21.1")
+        path = self.artifact("forge", manifest_version="0.5.0+1.20.1")
+        with self.assertRaisesRegex(ValueError, "manifest version mismatch"):
+            verify_artifact(path, "forge", "0.6.0+1.21.1", "1.21.1")
 
     def test_rejects_wrong_minecraft_version(self):
         for loader in ("fabric", "neoforge"):

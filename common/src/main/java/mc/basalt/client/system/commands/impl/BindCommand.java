@@ -2,6 +2,7 @@ package mc.basalt.client.system.commands.impl;
 
 import mc.basalt.client.system.commands.Command;
 import mc.basalt.client.system.commands.CommandManager;
+import mc.basalt.client.system.config.MacroManager;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -34,12 +35,16 @@ public class BindCommand extends Command {
             CommandManager.addChatMessage("未知按键: " + keyName);
             return;
         }
+        if (key >= 0 && MacroManager.get().isKeyBound(key)) {
+            CommandManager.addChatMessage("该按键已绑定聊天宏: " + keyName);
+            return;
+        }
 
         module.setKey(key);
         CommandManager.addChatMessage("已将 " + module.getDisplayName() + " 绑定到 " + module.getKeyName());
     }
 
-    private int parseKeyCode(String input) {
+    public static int parseKeyCode(String input) {
         String normalized = input.toLowerCase(Locale.ROOT);
         if ("none".equals(normalized) || "无".equals(normalized)) {
             return -1;

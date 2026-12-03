@@ -1,5 +1,11 @@
 {
 	"key.basalt.clickgui": "打开 ClickGUI",
-	"key.basalt.hudeditor": "打开 HUD 编辑器",
-	"category.basalt.client": "玄武岩客户端"
+	"category.basalt.client": "玄武岩客户端",
+	"category.basalt.freecam": "玄武岩自由视角",
+	"key.basalt.freecam.forward": "自由视角：前进",
+	"key.basalt.freecam.back": "自由视角：后退",
+	"key.basalt.freecam.left": "自由视角：左移",
+	"key.basalt.freecam.right": "自由视角：右移",
+	"key.basalt.freecam.up": "自由视角：上升",
+	"key.basalt.freecam.down": "自由视角：下降"
 }

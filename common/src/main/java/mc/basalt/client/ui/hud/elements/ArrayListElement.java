@@ -6,6 +6,7 @@ import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
+import mc.basalt.client.ui.widget.UiKit;
 import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.Comparator;
@@ -23,7 +24,7 @@ public class ArrayListElement extends HudElement {
     public void render(GuiGraphics context, float tickDelta) {
         List<Module> enabledModules = Modules.get().getAll().stream()
                 .filter(Module::isEnabled)
-                .sorted(Comparator.comparingInt((Module m) -> mc.font.width(Lang.moduleDisplayName(m))).reversed())
+                .sorted(Comparator.comparingInt((Module m) -> UiKit.textWidth(Lang.moduleDisplayName(m))).reversed())
                 .collect(Collectors.toList());
 
         int width = getContentWidth();
@@ -31,7 +32,7 @@ public class ArrayListElement extends HudElement {
 
         if (enabledModules.isEmpty()) {
             if (HudEditorScreen.isActive()) {
-                context.drawString(mc.font, "(无启用模块)", getX(), y, 0x707070);
+                UiKit.drawText(context, "(无启用模块)", getX(), y, 0x707070);
             }
             return;
         }
@@ -47,32 +48,32 @@ public class ArrayListElement extends HudElement {
         for (int i = 0; i < enabledModules.size(); i++) {
             Module module = enabledModules.get(i);
             String text = Lang.moduleDisplayName(module);
-            int textWidth = mc.font.width(text);
+            int textWidth = UiKit.textWidth(text);
 
             if (leftAlign) {
                 int x = getX();
                 if (bg != 0) {
-                    context.fill(x, y - 2, x + textWidth + 2, y + mc.font.lineHeight + 1, bg);
+                    context.fill(x, y - 2, x + textWidth + 2, y + UiKit.UI_LINE_HEIGHT + 1, bg);
                 }
-                context.fill(x, y - 2, x + 1, y + mc.font.lineHeight + 1, theme.listColor(i));
-                context.drawString(mc.font, text, x + 3, y, 0xFFFFFFFF);
+                context.fill(x, y - 2, x + 1, y + UiKit.UI_LINE_HEIGHT + 1, theme.listColor(i));
+                UiKit.drawText(context, text, x + 3, y, 0xFFFFFFFF);
             } else {
                 int x = getX() + width - textWidth;
                 if (bg != 0) {
-                    context.fill(x - 2, y - 2, getX() + width, y + mc.font.lineHeight + 1, bg);
+                    context.fill(x - 2, y - 2, getX() + width, y + UiKit.UI_LINE_HEIGHT + 1, bg);
                 }
-                context.fill(getX() + width - 1, y - 2, getX() + width, y + mc.font.lineHeight + 1, theme.listColor(i));
-                context.drawString(mc.font, text, x, y, 0xFFFFFFFF);
+                context.fill(getX() + width - 1, y - 2, getX() + width, y + UiKit.UI_LINE_HEIGHT + 1, theme.listColor(i));
+                UiKit.drawText(context, text, x, y, 0xFFFFFFFF);
             }
 
-            y += mc.font.lineHeight + 2;
+            y += UiKit.UI_LINE_HEIGHT + 2;
         }
     }
 
     private int getContentWidth() {
         return Modules.get().getAll().stream()
                 .filter(Module::isEnabled)
-                .mapToInt(m -> mc.font.width(Lang.moduleDisplayName(m)))
+                .mapToInt(m -> UiKit.textWidth(Lang.moduleDisplayName(m)))
                 .max()
                 .orElse(50);
     }
@@ -86,6 +87,6 @@ public class ArrayListElement extends HudElement {
     @Override
     public int getHeight() {
         long count = Modules.get().getAll().stream().filter(Module::isEnabled).count();
-        return (int) Math.max(1, count) * (mc.font.lineHeight + 2);
+        return (int) Math.max(1, count) * (UiKit.UI_LINE_HEIGHT + 2);
     }
 }

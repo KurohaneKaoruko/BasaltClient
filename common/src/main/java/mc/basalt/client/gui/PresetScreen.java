@@ -4,7 +4,8 @@ import mc.basalt.client.system.config.PresetManager;
 import mc.basalt.client.ui.notifications.NotificationManager;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
-import mc.basalt.client.utils.GuiUtil;
+import mc.basalt.client.ui.widget.ClickGuiLayout;
+import mc.basalt.client.ui.widget.UiKit;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,23 +19,33 @@ import java.util.List;
  * 配置预设管理面板：列表加载、命名保存当前配置、删除、关闭。
  */
 public class PresetScreen extends Screen {
-    private static final int WINDOW_BG = new java.awt.Color(18, 18, 22, 245).getRGB();
-    private static final int ROW_BG = new java.awt.Color(30, 30, 36, 255).getRGB();
-    private static final int ROW_BG_HOVER = new java.awt.Color(42, 42, 50, 255).getRGB();
+    private static final int ROW_BG = UiKit.BG_PANEL;
+    private static final int ROW_BG_HOVER = UiKit.BG_PANEL_HOVER;
 
     private static final int ROW_HEIGHT = 24;
-    private static final int CONTENT_WIDTH = 260;
+    private static final int CONTENT_WIDTH = 760;
 
     private final Screen parent;
     private final ThemeManager theme = ThemeManager.get();
 
     private int windowX;
     private int windowY;
-    private int windowWidth = 330;
-    private int windowHeight = 290;
+    private int windowWidth = 500;
     private int scrollOffset;
 
     private EditBox nameBox;
+
+    private int contentWidth() {
+        return Math.max(1, Math.min(CONTENT_WIDTH, windowWidth));
+    }
+
+    private int contentX() {
+        return windowX + (windowWidth - contentWidth()) / 2;
+    }
+
+    private int saveWidth() {
+        return Math.min(126, contentWidth());
+    }
 
     public PresetScreen(Screen parent) {
         super(Component.literal(Lang.get("配置预设", "Config Presets")));
@@ -43,72 +54,70 @@ public class PresetScreen extends Screen {
 
     @Override
     protected void init() {
-        this.windowWidth = Math.min(330, this.width - 10);
-        this.windowHeight = Math.min(290, this.height - 10);
+        this.windowWidth = Math.max(1, Math.min(CONTENT_WIDTH, this.width - 40));
         this.windowX = (this.width - windowWidth) / 2;
-        this.windowY = (this.height - windowHeight) / 2;
+        this.windowY = ClickGuiLayout.frame(width, height).contentTop();
         scrollOffset = 0;
 
         clearWidgets();
-        int x = windowX + (windowWidth - CONTENT_WIDTH) / 2;
-        int by = windowY + windowHeight - 34;
+        int x = contentX();
+        int by = listBottom() + 12;
 
-        nameBox = new EditBox(this.font, x, by, CONTENT_WIDTH - 92, 20, Component.literal(Lang.get("预设名", "Name")));
+        nameBox = new EditBox(this.font, x, by, Math.max(1, contentWidth() - saveWidth() - 8), 20,
+                Component.literal(Lang.get("预设名", "Name")));
         nameBox.setMaxLength(32);
-        nameBox.setHint(Component.literal(Lang.get("输入新预设名称...", "New preset name...")));
+        nameBox.setFormatter((value, position) -> UiKit.styled(value).getVisualOrderText());
+        nameBox.setHint(UiKit.styled(Lang.get("输入新预设名称...", "New preset name...")));
         this.addRenderableWidget(nameBox);
     }
 
-    private int closeX() {
-        return windowX + windowWidth - 22;
-    }
-
-    private int closeY() {
-        return windowY + 8;
+    private int pageBottom() {
+        return ClickGuiLayout.frame(width, height).contentBottom();
     }
 
     private int listTop() {
-        return windowY + 42;
+        return windowY + 54;
     }
 
     private int listBottom() {
-        return windowY + windowHeight - 42;
+        return Math.max(listTop() + 1, pageBottom() - 44);
     }
 
     private int rowY(int index) {
-        return listTop() + 4 + index * (ROW_HEIGHT + 2) - scrollOffset;
+        return listTop() + 4 + index * (ROW_HEIGHT + 3) - scrollOffset;
     }
 
     private int maxScroll(List<String> presets) {
-        int content = presets.size() * (ROW_HEIGHT + 2) + 4;
+        int content = presets.size() * (ROW_HEIGHT + 3) + 4;
         int view = listBottom() - listTop();
         return Math.max(0, content - view);
     }
 
     @Override
     public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, this.width, this.height, 0xB0000000);
+        int backdropAlpha = Math.round(theme.getClickGuiBackdropAlpha() * 255);
+        context.fill(0, 0, width, height, backdropAlpha << 24);
+        ClickGuiNavigation.render(context, mouseX, mouseY, width, height, 3);
+        UiKit.drawText(context, this.title, windowX + 2, windowY + 8, UiKit.TEXT);
+        context.fill(windowX, windowY + 27, windowX + windowWidth, windowY + 28, theme.accent());
 
-        // 窗口（同 ThemeScreen 风格）
-        context.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, WINDOW_BG);
-        GuiUtil.border(context, windowX, windowY, windowWidth, windowHeight, theme.accent());
-        context.drawString(this.font, this.title, windowX + 12, windowY + 12, 0xFFFFFFFF);
-        context.fill(windowX, windowY + 28, windowX + windowWidth, windowY + 29, theme.accent());
-
-        // 关闭按钮 ✕（右上角）
-        boolean hoverClose = mouseX >= closeX() && mouseX <= closeX() + 16 && mouseY >= closeY() && mouseY <= closeY() + 14;
-        context.drawString(this.font, "✕", closeX() + 4, closeY() + 3, hoverClose ? 0xFFE85555 : 0xFF909090);
-
-        int x = windowX + (windowWidth - CONTENT_WIDTH) / 2;
+        int x = contentX();
+        int contentWidth = contentWidth();
         List<String> presets = PresetManager.list();
         scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll(presets));
         String active = PresetManager.getActivePreset();
+        UiKit.drawText(context,
+                UiKit.fitText(Lang.get(presets.size() + " 个预设 · 点击应用 · 右键删除",
+                        presets.size() + " presets · Click to apply · Right-click to delete"), contentWidth),
+                x, windowY + 34, UiKit.TEXT_DIM);
 
         // 预设列表（裁剪，防止溢出）
         context.enableScissor(windowX + 2, listTop(), windowX + windowWidth - 2, listBottom());
         if (presets.isEmpty()) {
-            context.drawCenteredString(this.font, Lang.get("暂无预设 · 在下方输入名称保存当前配置", "No presets yet · Type a name below"),
-                    windowX + windowWidth / 2, listTop() + 20, 0x808080);
+            UiKit.drawCenteredText(context, UiKit.fitText(
+                            Lang.get("暂无预设 · 在下方输入名称保存当前配置", "No presets yet · Type a name below"),
+                            Math.max(1, contentWidth - 20)),
+                    windowX + windowWidth / 2, listTop() + 24, UiKit.TEXT_DIM);
         }
 
         for (int i = 0; i < presets.size(); i++) {
@@ -116,28 +125,39 @@ public class PresetScreen extends Screen {
             String name = presets.get(i);
             boolean isActive = name.equals(active);
             boolean hover = mouseY >= listTop() && mouseY < listBottom()
-                    && mouseX >= x && mouseX <= x + CONTENT_WIDTH && mouseY >= ry && mouseY <= ry + ROW_HEIGHT;
+                    && mouseX >= x && mouseX <= x + contentWidth && mouseY >= ry && mouseY <= ry + ROW_HEIGHT;
             boolean hoverDelete = hoverDelete(name, presets, mouseX, mouseY, x);
 
-            context.fill(x, ry, x + CONTENT_WIDTH, ry + ROW_HEIGHT, hover ? ROW_BG_HOVER : ROW_BG);
-            GuiUtil.border(context, x, ry, CONTENT_WIDTH, ROW_HEIGHT,
-                    isActive ? theme.accent() : (hover ? 0xFF707078 : 0xFF46464E));
+            context.fill(x, ry, x + contentWidth, ry + ROW_HEIGHT,
+                    hover ? ROW_BG_HOVER : ROW_BG);
+            context.fill(x, ry + ROW_HEIGHT - 1, x + contentWidth, ry + ROW_HEIGHT,
+                    isActive || hover ? theme.accent() : UiKit.BORDER);
+            if (isActive) {
+                context.fill(x, ry, x + 3, ry + ROW_HEIGHT, theme.accent());
+            }
 
-            String label = isActive ? name + "  (当前)" : name;
-            context.drawString(this.font, label, x + 8, ry + 8, isActive ? theme.accent() : 0xFFE0E0E8);
+            String label = isActive ? name + "  (" + Lang.get("当前", "active") + ")" : name;
+            label = UiKit.fitText(label, Math.max(1, contentWidth - 42));
+            UiKit.drawText(context, label, x + 12, ry + (ROW_HEIGHT - UiKit.UI_LINE_HEIGHT) / 2,
+                    isActive ? 0xFFF1F4FA : UiKit.TEXT);
 
-            int delX = x + CONTENT_WIDTH - 20;
-            context.drawString(this.font, "✕", delX, ry + 8, hoverDelete ? 0xFFE85555 : 0xFF707078);
+            int delX = x + contentWidth - 20;
+            UiKit.drawText(context, "×", delX, ry + (ROW_HEIGHT - UiKit.UI_LINE_HEIGHT) / 2,
+                    hoverDelete ? 0xFFFF7777 : 0xFF9AA7B9);
         }
         context.disableScissor();
 
         // 底部：输入框 + 保存按钮
-        int by = windowY + windowHeight - 34;
-        boolean hoverSave = mouseX >= x + CONTENT_WIDTH - 86 && mouseX <= x + CONTENT_WIDTH && mouseY >= by && mouseY <= by + 20;
-        context.fill(x + CONTENT_WIDTH - 86, by, x + CONTENT_WIDTH, by + 20, hoverSave ? ROW_BG_HOVER : ROW_BG);
-        GuiUtil.border(context, x + CONTENT_WIDTH - 86, by, 86, 20, hoverSave ? theme.accent() : 0xFF505058);
+        int by = listBottom() + 12;
+        int saveWidth = saveWidth();
+        boolean hoverSave = mouseX >= x + contentWidth - saveWidth && mouseX <= x + contentWidth && mouseY >= by && mouseY <= by + 20;
+        context.fill(x + contentWidth - saveWidth, by, x + contentWidth, by + 20, hoverSave ? ROW_BG_HOVER : ROW_BG);
+        context.fill(x + contentWidth - saveWidth, by + 19, x + contentWidth, by + 20,
+                hoverSave ? theme.accent() : UiKit.BORDER);
         String save = Lang.get("保存为预设", "Save preset");
-        context.drawString(this.font, save, x + CONTENT_WIDTH - 86 + (86 - this.font.width(save)) / 2, by + 6, 0xFFFFFFFF);
+        save = UiKit.fitText(save, Math.max(1, saveWidth - 8));
+        UiKit.drawCenteredText(context, save, x + contentWidth - saveWidth / 2,
+                by + (20 - UiKit.UI_LINE_HEIGHT) / 2, UiKit.TEXT);
 
         super.render(context, mouseX, mouseY, delta);
     }
@@ -148,24 +168,28 @@ public class PresetScreen extends Screen {
             return false;
         }
         int ry = rowY(i);
-        int delX = x + CONTENT_WIDTH - 20;
+        int delX = x + contentWidth() - 20;
         return mouseX >= delX && mouseX <= delX + 12 && mouseY >= ry && mouseY <= ry + ROW_HEIGHT;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // 关闭按钮
-        if (button == 0 && mouseX >= closeX() && mouseX <= closeX() + 16 && mouseY >= closeY() && mouseY <= closeY() + 14) {
-            onClose();
-            return true;
+        if (button == 0) {
+            int page = ClickGuiNavigation.pageAt(mouseX, mouseY, width, height);
+            if (page >= 0) {
+                ClickGuiNavigation.open(minecraft, BasaltClickGUI.INSTANCE, page);
+                return true;
+            }
         }
 
-        int x = windowX + (windowWidth - CONTENT_WIDTH) / 2;
+        int x = contentX();
+        int contentWidth = contentWidth();
+        int saveWidth = saveWidth();
         List<String> presets = PresetManager.list();
 
         // 保存按钮
-        int by = windowY + windowHeight - 34;
-        if (button == 0 && mouseX >= x + CONTENT_WIDTH - 86 && mouseX <= x + CONTENT_WIDTH
+        int by = listBottom() + 12;
+        if (button == 0 && mouseX >= x + contentWidth - saveWidth && mouseX <= x + contentWidth
                 && mouseY >= by && mouseY <= by + 20) {
             saveFromBox();
             return true;
@@ -175,7 +199,7 @@ public class PresetScreen extends Screen {
         for (int i = 0; i < presets.size(); i++) {
             int ry = rowY(i);
             if (mouseY >= listTop() && mouseY < listBottom()
-                    && mouseX >= x && mouseX <= x + CONTENT_WIDTH && mouseY >= ry && mouseY <= ry + ROW_HEIGHT) {
+                    && mouseX >= x && mouseX <= x + contentWidth && mouseY >= ry && mouseY <= ry + ROW_HEIGHT) {
                 String name = presets.get(i);
                 if (button == 0) {
                     if (hoverDelete(name, presets, mouseX, mouseY, x)) {

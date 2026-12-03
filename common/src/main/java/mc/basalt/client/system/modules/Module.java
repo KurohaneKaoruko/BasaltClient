@@ -2,6 +2,7 @@ package mc.basalt.client.system.modules;
 
 import mc.basalt.client.event.EventBus;
 import mc.basalt.client.system.config.ConfigManager;
+import mc.basalt.client.system.config.MacroManager;
 import mc.basalt.client.system.config.PresetManager;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.system.settings.Setting;
@@ -131,6 +132,9 @@ public abstract class Module {
 
     public void setKey(int key) {
         if (this.key == key) {
+            return;
+        }
+        if (key >= 0 && MacroManager.get().isKeyBound(key)) {
             return;
         }
         this.key = key;

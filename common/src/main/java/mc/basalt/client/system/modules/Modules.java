@@ -16,29 +16,39 @@ import mc.basalt.client.system.modules.combat.Criticals;
 import mc.basalt.client.system.modules.combat.Killaura;
 import mc.basalt.client.system.modules.combat.TriggerBot;
 import mc.basalt.client.system.modules.combat.Velocity;
+import mc.basalt.client.system.modules.ai.AIControl;
+import mc.basalt.client.system.config.MacroManager;
 import mc.basalt.client.system.modules.misc.AntiAFK;
 import mc.basalt.client.system.modules.misc.Timer;
+import mc.basalt.client.system.modules.movement.AutoWalk;
 import mc.basalt.client.system.modules.movement.EntityControl;
 import mc.basalt.client.system.modules.movement.Flight;
 import mc.basalt.client.system.modules.movement.Jesus;
 import mc.basalt.client.system.modules.movement.NoFall;
+import mc.basalt.client.system.modules.movement.ReverseStep;
 import mc.basalt.client.system.modules.movement.SafeWalk;
 import mc.basalt.client.system.modules.movement.Scaffold;
 import mc.basalt.client.system.modules.movement.Speed;
 import mc.basalt.client.system.modules.movement.Sprint;
 import mc.basalt.client.system.modules.movement.Step;
 import mc.basalt.client.system.modules.player.AutoEat;
+import mc.basalt.client.system.modules.player.AutoMend;
+import mc.basalt.client.system.modules.player.AutoReplenish;
 import mc.basalt.client.system.modules.player.AutoRespawn;
 import mc.basalt.client.system.modules.player.AutoTool;
 import mc.basalt.client.system.modules.player.Blink;
 import mc.basalt.client.system.modules.player.ChestStealer;
 import mc.basalt.client.system.modules.player.FastPlace;
 import mc.basalt.client.system.modules.render.ESP;
+import mc.basalt.client.system.modules.render.FluidVision;
 import mc.basalt.client.system.modules.render.Freecam;
 import mc.basalt.client.system.modules.render.Fullbright;
+import mc.basalt.client.system.modules.render.HoleESP;
 import mc.basalt.client.system.modules.render.Nametags;
 import mc.basalt.client.system.modules.render.NoWeather;
+import mc.basalt.client.system.modules.render.StorageESP;
 import mc.basalt.client.system.modules.render.Tracers;
+import mc.basalt.client.system.modules.render.WaypointESP;
 import mc.basalt.client.system.modules.render.Zoom;
 import mc.basalt.client.system.modules.render.XRay;
 import net.minecraft.client.Minecraft;
@@ -88,34 +98,44 @@ public class Modules {
         add(new Scaffold());
         add(new SafeWalk());
         add(new EntityControl());
+        add(new AutoWalk());
+        add(new ReverseStep());
         add(new mc.basalt.client.system.modules.movement.LongJump());
         add(new mc.basalt.client.system.modules.movement.NoSlow());
 
         // Misc
         add(new Timer());
         add(new AntiAFK());
+        add(new AIControl());
 
         // Render
         add(new ESP());
+        add(new FluidVision());
+        add(new StorageESP());
         add(new Tracers());
         add(new Nametags());
         add(new Freecam());
         add(new XRay());
         add(new Zoom());
         add(new NoWeather());
+        add(new HoleESP());
         add(new mc.basalt.client.system.modules.render.NoRender());
+        add(new WaypointESP());
 
         // Player
         add(new FastPlace());
+        add(new AutoReplenish());
         add(new ChestStealer());
         add(new Blink());
         add(new AutoEat());
+        add(new AutoMend());
         add(new AutoRespawn());
         add(new AutoTool());
         add(new mc.basalt.client.system.modules.player.AutoMine());
         add(new mc.basalt.client.system.modules.player.AntiHunger());
 
         // World
+        add(new mc.basalt.client.system.modules.world.AutoBreed());
         add(new mc.basalt.client.system.modules.world.AutoShear());
         add(new mc.basalt.client.system.modules.world.AutoDoor());
         add(new mc.basalt.client.system.modules.world.AutoMount());
@@ -160,6 +180,9 @@ public class Modules {
         }
         // 有界面打开时（聊天、GUI）不触发模块按键，避免打字误触发
         if (Minecraft.getInstance().screen != null) {
+            return;
+        }
+        if (MacroManager.get().onKey(event.getKey())) {
             return;
         }
         for (Module module : modules) {

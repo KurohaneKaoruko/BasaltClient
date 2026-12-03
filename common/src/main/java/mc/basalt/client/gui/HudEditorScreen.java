@@ -8,6 +8,7 @@ import mc.basalt.client.ui.hud.HudManager;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.ui.notifications.NotificationManager;
+import mc.basalt.client.ui.widget.UiKit;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -25,9 +26,15 @@ public class HudEditorScreen extends Screen {
     private HudElement dragging;
     private int dragOffsetX;
     private int dragOffsetY;
+    private final Screen parent;
 
     public HudEditorScreen() {
+        this(null);
+    }
+
+    public HudEditorScreen(Screen parent) {
         super(Component.literal("HUD 编辑器"));
+        this.parent = parent;
     }
 
     public static boolean isActive() {
@@ -60,17 +67,21 @@ public class HudEditorScreen extends Screen {
 
             // 名称标签（左上角）
             String label = element.getName() + (element.isEnabled() ? "" : " (隐藏)");
-            int labelWidth = this.font.width(label);
+            label = UiKit.fitText(label, Math.max(1, this.width - element.getX() - 8));
+            int labelWidth = UiKit.textWidth(label);
             context.fill(element.getX(), element.getY() - 10, element.getX() + labelWidth + 4, element.getY() - 1, 0xA0000000);
-            context.drawString(this.font, label, element.getX() + 2, element.getY() - 9, border);
+            UiKit.drawText(context, label, element.getX() + 2, element.getY() - 9, border);
         }
 
-        context.drawCenteredString(
-                this.font,
-                Component.literal("拖拽: 移动  |  右键: 显示/隐藏  |  ESC: 退出并保存"),
-                this.width / 2,
-                this.height - 14,
-                0xB0B0B0);
+        String instructions = Lang.get("拖拽移动  ·  右键显示/隐藏  ·  ESC 保存并返回",
+                "Drag to move  ·  Right-click to show/hide  ·  ESC to save and return");
+        int hintWidth = Math.max(1, Math.min(Math.max(1, this.width - 24), UiKit.textWidth(instructions) + 20));
+        int hintX = (this.width - hintWidth) / 2;
+        int hintY = this.height - 24;
+        context.fill(hintX, hintY, hintX + hintWidth, hintY + 18, 0xD4141A23);
+        GuiUtil.border(context, hintX, hintY, hintWidth, 18, 0xA03B485A);
+        UiKit.drawCenteredText(context, UiKit.fitText(instructions, Math.max(1, hintWidth - 14)),
+                this.width / 2, hintY + 5, 0xFFE0E6EF);
     }
 
     @Override
@@ -118,7 +129,7 @@ public class HudEditorScreen extends Screen {
         ConfigManager.save();
         NotificationManager.success("HUD 编辑器", "布局已保存");
         if (this.minecraft != null) {
-            this.minecraft.setScreen(null);
+            this.minecraft.setScreen(parent);
         }
     }
 

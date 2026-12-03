@@ -3,6 +3,7 @@ package mc.basalt.client.ui.hud.elements;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.theme.ThemeManager;
+import mc.basalt.client.ui.widget.UiKit;
 import net.minecraft.client.gui.GuiGraphics;
 
 public class WatermarkElement extends HudElement {
@@ -16,16 +17,16 @@ public class WatermarkElement extends HudElement {
 
     @Override
     public void render(GuiGraphics context, float tickDelta) {
-        context.drawString(mc.font, text(), getX(), getY(), ThemeManager.get().accent());
+        UiKit.drawText(context, text(), getX(), getY(), ThemeManager.get().accent());
     }
 
     @Override
     public int getWidth() {
-        return mc.font.width(text());
+        return UiKit.textWidth(text());
     }
 
     @Override
     public int getHeight() {
-        return mc.font.lineHeight;
+        return UiKit.UI_LINE_HEIGHT;
     }
 }

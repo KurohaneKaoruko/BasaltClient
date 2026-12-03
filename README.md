@@ -1,9 +1,10 @@
 # Basalt Client (玄武岩客户端)
 
-一个 Minecraft Java 版的客户端辅助 MOD，同时支持 **Fabric** 与 **NeoForge** 加载器。
+一个 Minecraft Java 版的客户端辅助 MOD，同时支持 **Fabric**、**NeoForge** 和 **Forge** 加载器。
 
 - **游戏版本**: Minecraft 1.21.1（`MC1.21.1`）
 - **加载器**: Fabric Loader 0.16.14+ / NeoForge 21.1.x
+- **旧版本兼容**: Minecraft 1.20.1 Forge 47.3.0+
 - **Java**: 21+
 
 ## 项目结构（多加载器单仓库）
@@ -12,9 +13,10 @@
 common/    共享源码（事件系统、模块、GUI、HUD、mixin）——使用 Mojang 官方映射
 fabric/    Fabric 模块（Loom 构建，入口适配器 + fabric.mod.json + Access Widener）
 neoforge/  NeoForge 模块（ModDevGradle 构建，@Mod 入口 + neoforge.mods.toml + Access Transformer）
+forge/     Forge 1.20.1 模块（ForgeGradle 构建，@Mod 入口 + mods.toml + Access Transformer）
 ```
 
-两个加载器模块都把 `common` 并入各自的源码集，基于同一份代码分别编译打包。
+三个加载器模块都把 `common` 并入各自的源码集，基于同一份代码分别编译打包。
 原版调用集中在 mixin 与渲染工具层，模块逻辑只依赖自建事件总线，便于后续多版本移植。
 
 ## 构建
@@ -24,6 +26,7 @@ neoforge/  NeoForge 模块（ModDevGradle 构建，@Mod 入口 + neoforge.mods.t
 # 产物：
 #   fabric/build/libs/basalt-client-fabric-<版本>.jar
 #   neoforge/build/libs/basalt-client-neoforge-<版本>.jar
+#   forge/build/libs/basalt-client-forge-<版本>.jar
 ```
 
 开发运行：
@@ -31,17 +34,20 @@ neoforge/  NeoForge 模块（ModDevGradle 构建，@Mod 入口 + neoforge.mods.t
 ```bash
 ./gradlew :fabric:runClient
 ./gradlew :neoforge:runClient
+./gradlew :forge:runClient
 ```
 
 Windows PowerShell 中使用 `./gradlew.bat` 替代 `./gradlew`。
 
-`build` 会分别编译、打包 Fabric 与 NeoForge，并在两个加载器的类路径上执行共享回归检查。也可以单独运行：
+项目构建使用 Java 21 或更高版本；Forge 1.20.1 模块针对 Mixin 0.8.5 生成 Java 17 字节码，可在 Java 17 的 Forge 环境运行。
+
+`build` 会分别编译、打包 Fabric、NeoForge 与 Forge，并在 Fabric 和 NeoForge 的类路径上执行共享回归检查。也可以单独运行：
 
 ```bash
 ./gradlew :fabric:regressionTest :neoforge:regressionTest
 ```
 
-回归检查不启动游戏窗口，也不需要额外测试依赖；覆盖配置文件读写、预设切换与按键恢复、参数校验与重置、事件订阅、Fn / 未知键码过滤、HUD 锚点、铺路层级和选材、支撑面与交互距离、工具与武器评分、矿物识别、护甲槽位与升级选择，以及 ClickGUI 自适应布局。
+回归检查不启动游戏窗口，也不需要额外测试依赖；覆盖配置文件读写、预设切换与按键恢复、参数校验与重置、事件订阅、Fn / 未知键码过滤、HUD 锚点、铺路层级和选材、支撑面与交互距离、工具与武器评分、矿物识别、护甲槽位与升级选择、ClickGUI 自适应布局，以及 ReverseStep、HoleESP、AutoMend 的独立策略检查。
 
 `0.7.2+1.21.1` 的本地验证覆盖 96 个游戏内场景；最终输入修复后，Fabric 与 NeoForge 分别复测其中 52 个相关场景，各通过 210 项检查，包含界面操作、自动挖掘、进食中断、中立生物过滤、实际攻击包和服务端栏位同步。两个加载器也各通过 228 项独立回归检查。游戏内验证使用隔离单人世界与临时辅助模组，不包含远程服务器网络条件；辅助模组不参与正式打包。
 
@@ -52,7 +58,6 @@ Windows PowerShell 中使用 `./gradlew.bat` 替代 `./gradlew`。
 | 操作 | 说明 |
 | --- | --- |
 | `Right Shift` | 打开 / 关闭 ClickGUI |
-| `H` | 打开 HUD 编辑器（拖拽移动、右键显示/隐藏，退出自动保存） |
 | `.help` | 查看聊天命令列表 |
 | `.toggle <模块>` | 开关模块 |
 | `.bind <模块> <按键>` | 绑定按键 |
@@ -60,8 +65,18 @@ Windows PowerShell 中使用 `./gradlew.bat` 替代 `./gradlew`。
 | `.hud` | 打开 HUD 编辑器 |
 | `.theme` | 打开主题设置 |
 | `.preset save/load/list/delete <名称>` | 配置预设（不同场景快速切换） |
+| `.friend add/remove/list [玩家名]` | 管理好友；自动近战攻击与瞄准默认跳过好友 |
+| `.macro add <名称> <按键> <消息>` | 创建按键聊天宏 |
+| `.macro remove <名称>` / `.macro list` | 删除或列出聊天宏 |
+| `.waypoint add <名称> [x y z]` | 在当前世界和维度保存航点；省略坐标使用当前位置 |
+| `.waypoint remove <名称>` | 删除当前世界和维度的航点 |
+| `.waypoint list [all]` | 列出当前范围或全部世界的航点 |
 
-ClickGUI 内：**左键** 开关模块，**右键** 打开设置，**中键** 进入按键绑定，**主题** 打开主题设置，**预设** 打开预设管理面板，**设置** 打开 GUI 设置。点击分类标题可折叠分类；分类卡片随窗口宽度排列，超出屏幕的模块可用滚轮或 `Page Up` / `Page Down` 浏览。
+HUD 布局编辑不再注册快捷键，使用 `.hud` 打开。聊天宏支持 `%player%`、`%x%`、`%y%`、`%z%` 和 `%dimension%` 占位符；打开聊天或其他界面时不会触发宏。好友和宏分别保存在游戏目录的 `basalt/friends.json` 与 `basalt/macros.json` 中。
+
+航点保存在 `basalt/waypoints.json`，按单人存档目录或服务器地址、维度隔离；同名存档分别保存，修改存档的显示名称不会改变航点归属。名称可使用 1–32 个英文字母、数字、下划线或连字符。启用 Render 分类中的 **WaypointESP**（航点标记）后，会在当前范围绘制紫色方框和垂直标记，可选绘制到玩家视角的连线。航点文件无法读取时会停止修改以保留原件，修复文件并重新启动客户端后可继续保存。
+
+ClickGUI 使用紧凑的横向分类面板、顶部搜索栏和黑色半透明背景，不使用背景模糊；启用状态与选中线沿用紫色主题。面板会按模块数量收缩，也可折叠。搜索会跨分类显示结果。**左键** 开关模块或点击行末设置，**右键** 打开设置，**中键** 进入按键绑定；**主题** 打开主题设置，**预设** 打开预设管理面板，**HUD** 打开 HUD 布局编辑器，**设置** 打开 GUI 设置。滚轮浏览当前分类，按住 `Shift` 横向浏览分类，`Page Up` / `Page Down` 快速滚动列表。
 
 搜索支持中英文模块名与描述，`Ctrl+F` 聚焦搜索框；搜索时按 `ESC` 先清空内容，再按一次退出。**已开** 按钮只显示已启用的模块。模块设置页的标题和底部按钮固定，设置内容可滚动；`Tab` 切换控件，数值滑条可用左右方向键按步长微调，**恢复默认设置** 重置模块参数并保留开关与按键绑定。绑定模式同时支持键盘和鼠标，`ESC` / `Delete` 清除绑定，Fn / 未知键码会被忽略。
 
@@ -83,6 +98,20 @@ ClickGUI 内：**左键** 开关模块，**右键** 打开设置，**中键** �
 例如玩家脚部所在格的 Y 为 64：目标层级 **1**、连续层数 **1** 只铺 Y=63；目标层级 **2**、连续层数 **3** 则依次尝试 Y=62、61、60。潜行不会额外降低目标格；搭桥时可使用锁定高度，避免跳跃改变路面高度。
 
 铺路会选择完整碰撞的建筑方块（如石头、木板、玻璃），跳过工具、火把、半砖、下落方块、容器、工作台等交互方块、TNT 和岩浆块等物品。放置需要目标相邻有可点击的支撑面，并遵守当前交互距离、世界边界、建筑高度与实体碰撞限制；配置较深的层级时，超出交互距离的格子会等待可达的支撑面。模块在菜单打开、使用物品或无法建筑的游戏模式下暂停。设置页会显示缺少方块、等待支撑面、路面完整等状态。
+
+## 自由视角（Freecam）
+
+自由视角将镜头位置与玩家朝向分开，玩家本体在第一人称下仍会渲染；镜头位移在游戏 tick 之间插值，减少低帧率或 tick 与渲染不同步时的顿挫。可配置移动速度、水平 / 视线方向移动、移动按键，以及是否冻结身体。
+
+**移动按键** 默认使用 **自动兼容**：未检测到 Baritone 挖矿时沿用游戏的移动键；Baritone 挖矿活动时切换到独立镜头按键，并让玩家输入和移动继续由 Baritone 控制。独立键默认是方向键与 Page Up / Page Down，可在 Minecraft **选项 → 控制 → 按键绑定 → 玄武岩自由视角** 中修改。自由视角不依赖 Baritone API；没有安装 Baritone 时会自动退回普通控制。
+
+Render 分类的 **FluidVision（液体清晰）** 可让正常视角在水、熔岩和其他液体中，以及相机进入无碰撞形状的非实体方块时，看清周围环境；它会移除该环境的近距离雾效和屏幕覆盖，离开后自动恢复原版效果，不改变方块、碰撞或玩家状态。
+
+## 自动门、自动钓鱼与自动重生
+
+- **AutoDoor** 可设置触发距离，并分别启用普通门和活板门。开启 **身后关门** 后，只会追踪本模块成功打开且客户端确认已打开的普通门；玩家完全离开门洞后，还需无遮挡命中同一扇门并处于实际交互距离内才会尝试关闭。不会自动关闭玩家手动打开的门或活板门。
+- **AutoFish** 可配置咬钩灵敏度、收竿 / 重抛延迟、自动选取快捷栏鱼竿、背包满时暂停，以及仅在准星看向水面时运行。咬钩需要连续下沉采样；打开菜单、死亡、使用物品或手动切换快捷栏时会暂停或尊重玩家选择。
+- **AutoRespawn** 可设置 0–10 秒延迟，并可限制为单人世界。默认仍为立即重生且不限制世界；只有玩家、世界与连接已就绪并显示死亡界面时才会请求重生。
 
 ## 自动选择工具和武器
 
@@ -165,6 +194,7 @@ ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键
 - **Scaffold** 自动铺路 — 可配置目标层级、连续层数与锁定高度，自动选材并显示预览与状态
 - **SafeWalk** 安全行走 — 边缘不再掉落
 - **EntityControl** 实体控制 — 骑乘实体飞行控制
+- **ReverseStep** 快速落步 — 接近安全落地点时施加一次有上限的向下速度
 
 ### Render（渲染）
 - **ESP** 实体透视 — 实体方框/填充/连线，穿墙可见
@@ -172,15 +202,19 @@ ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键
 - **Nametags** 名牌显示 — 透墙名牌 + 血量/距离
 - **Fullbright** 夜视
 - **XRay** 矿物透视 — 只显示矿物
-- **Freecam** 自由视角 — 相机脱离身体，身体原地冻结
+- **Freecam** 自由视角 — 镜头平滑脱离身体，支持独立移动键与 Baritone 自动兼容
+- **FluidVision** 液体清晰 — 在水、熔岩和其他非实体方块中清除视野雾效
 - **Zoom** 缩放 — 望远镜效果（可调 FOV）
 - **NoWeather** 无天气 — 客户端清除雨雪
+- **HoleESP** 安全坑位标记 — 只扫描已加载区块，并限制搜索半径、距离和每轮候选数
+- **WaypointESP** 航点标记 — 显示当前存档或服务器、当前维度内的已保存航点，可配置距离和连线
 
 ### Player（玩家）
 - **FastPlace** 快速放置
 - **ChestStealer** 自动拿取箱子
 - **Blink** 瞬移 — 暂停发包
 - **AutoEat** 自动进食 — 饥饿时自动吃食物
+- **AutoMend** 自动修补 — 使用快捷栏经验瓶修复仍处于装备状态的低耐久经验修补物品
 - **AutoRespawn** 自动重生
 - **AutoTool** 自动切工具 — 挖掘时优先选择能正确采集且速度更快的工具
 - **AutoMine** 自动挖掘 — 按准星目标持续挖掘，支持采集检查、矿物过滤和自动选工具
@@ -188,6 +222,32 @@ ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键
 ### Misc（杂项）
 - **Timer** 变速齿轮 — 改变游戏运行速度
 - **AntiAFK** 防挂机 — 定时动作避免被踢
+- **AIControl** 本地 AI 对话工作台 — 持续对话、查看公开回复与决策依据，执行途中可随时指导、排队任务或替换目标。默认自主观察、规划并连续执行，也可选择逐步确认。模型上下文包含 Minecraft/加载器版本、已安装 MOD 元数据、玩家状态、背包、准星目标及附近实体；遇到未知 MOD 机制时可先查询本地物品/方块/已知配方注册表，并按需向 DuckDuckGo 发送搜索词获取有限网页摘要，再结合资料继续回答或规划。外部搜索仅返回标题、摘要和来源链接，不代表资料完整或正确。单人生存模式中受限支持观察导航、准星采矿、靠近掉落物、当前主手安全方块放置、普通背包槽位整理、已解锁 2x2 合成、准星敌对生物单次攻击和当前主手无状态效果的常见普通食物。每一步执行后重新观察；工作台、容器、玩家攻击、命令、创造模式/非生存模式动作和危险目标不支持。发送前需同意将对话与观察状态发送到模型端点；同意说明也会披露按需外部搜索会发送搜索词（不会发送背包或坐标）。支持急停快捷键
+
+启用 AIControl 后会启动 `http://127.0.0.1:8765/`，不会强行打开浏览器，并在游戏聊天栏发送可点击链接。工作台将公开回复、决策依据、资料查询、动作与结果放在同一条对话时间线中；侧栏不再常驻本地地址或密钥说明。模型连接页可以新增、修改、切换和删除最多 20 组模型配置，模型选择器直接放在输入区工具栏；模型列表、选中项、连接设置和 API key 均保存在本机，开关 AI 或重启游戏后无需重填，密钥不会回传到页面。关闭模块会停止服务和当前任务，重新开启不会自动恢复旧任务或发送游戏观察。普通发送会让模型逐条判断新消息是当前目标的补充、新的排队目标，还是明确替换当前目标；只有点击“加入队列”才由用户直接指定排队。`Enter` 发送、`Ctrl+Enter` 加入队列、`Shift+Enter` 换行。连续消息会一并分类；指导会中断当前脚本并重新规划，替换会丢弃旧脚本。对话仅保留在内存中，最近 200 条用于界面，最近 24 条有界摘要用于模型上下文。
+
+模型连接支持明确选择 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages（Claude）协议，并使用严格 JSON Schema；客户端只发送所选协议，不会自动探测或切换。Anthropic Messages 使用 `x-api-key` 与 `anthropic-version: 2023-06-01` 认证。API key 单独保存在本机明文凭据文件中，不混入普通配置或预设导出；保存后清空输入框，编辑时留空会保留原密钥，不会将已保存的密钥回填到页面。请勿分享凭据文件。高级设置提供 OpenCode、Codex、Claude Code、Basalt Client 与自定义请求标识预设，填充可编辑的 User-Agent、应用名称（X-Title）及应用网址（HTTP-Referer）；客户端标识（X-Client-Profile）默认留空。预设不改变认证方式或 API 协议。
+
+“测试连接”发送固定的单个 `observe` 规划样例，不会创建任务或发送游戏观察数据。Responses 明确请求 SSE 流，并在收到 `response.completed` 中的完整响应后使用同样的协议解析和本地动作校验；也兼容服务商返回的完整 JSON 响应。Chat Completions 与 Anthropic Messages 请求非流式 JSON。无需动作时也需返回一个 `observe`，不能返回空的 `actions`。失败提示区分网络问题、响应结构、拒绝、输出截断与规划字段错误，并在收到响应时标明 HTTP 状态和所选协议；不会回显原始模型文本或密钥。`GET /models` 成功只说明模型列表接口可访问，实际生成请求仍须通过测试；服务商也可能限制允许调用的客户端。
+
+正式任务的模型规划请求不设应用层固定总时限；暂停、急停或关闭模块仍可取消等待中的规划。保留响应大小、动作数量、动作步数、移动 tick、视角、目标距离、世界边界与安全校验限制，网络传输失败和规划处理错误会分别给出安全诊断。
+
+AI 运行时会释放鼠标，游戏视角由 AI 动作控制，鼠标点击和滚轮不会触发游戏动作；游戏菜单仍可正常操作。键盘拦截只针对角色移动、物品操作等游戏动作，`Esc`、模块面板与 HUD 编辑快捷键始终可用；打开界面后，搜索、导航、关闭面板和快捷键改绑均保留正常键盘输入。切换到浏览器或其他窗口时允许后台运行，不会改写原版失焦暂停设置。游戏顶部可点击暂停，游戏内快捷键或工作台可切换“暂停 / 继续”：暂停停止并释放 AI 动作，恢复玩家的键盘、鼠标视角、左右键和滚轮操作，同时保留任务、对话与状态提示，期间可继续发指导；继续后重新观察和规划，再由 AI 接管。暂停 / 继续默认 `F7`，急停默认 `F8`，两者都可在 AIControl 模块设置中点击改绑，按 `Esc` / `Delete` 清除为 `NONE`，关闭设置时保存，也随预设保存和恢复；上方“绑定”仍用于模块开关。如果暂停快捷键已绑定到其他模块或游戏操作，则不占用该按键，可通过工作台继续；两个快捷键相同时急停优先。窗口失焦或游戏菜单打开时不会强行捕获鼠标。关闭模块后也恢复正常操控。
+
+自主任务不设固定分钟数总时限；每个租约或任务仍最多执行 100 个动作，玩家活动范围限起点周围 32 格，逐步确认模式仍最多 10 步。每次规划可生成最多 10 个 allowlist 动作构成的本地执行脚本，客户端逐步执行且每步重新进行安全校验，不运行模型生成的代码、命令或宏；暂停、指导、世界变化、手动接管和急停会中止脚本并释放动作。脚本耗尽后再重新观察并请求下一轮规划。模型返回结构为 `{summary, decision, message_intents, actions}`，逐条判断本轮新消息属于 `guide`、`new_task` 或 `replace`，并展示公开进度说明与简短决策依据。新增动作仍待逐项游戏内实测，不能把模型返回“无需继续”视为已独立验证完成。
+
+### 外部直控 Game API（仅本机）
+
+启用 AIControl 后，独立 Game API 监听真实 loopback 地址 `http://127.0.0.1:8765/api/game`（端口被占用时模块不会启动；API 不绑定局域网地址）。面板页面不会自动暴露 Game API 令牌；用户必须在面板中主动点击交付按钮。`POST /api/game/token` 只接受面板 Bearer 会话令牌、同源 `Origin`、`X-Basalt-CSRF` 和 `application/json`，返回 `{"ok":true,"token":"<独立 game token>"}`，并使用 `Cache-Control: no-store`。令牌只应交给需要直控的本机程序；它不能访问面板状态、模型配置、任务或聊天路由，也不能修改 scope。
+
+外部程序对以下路由使用 `Authorization: Bearer <game token>`。原生 loopback 请求可以省略 `Origin`；带有跨源 `Origin` 的请求会被拒绝，服务不会启用 CORS。需要租约的请求另带 `X-Basalt-Control-Session: <controlToken>`；租约令牌由获取租约的响应返回，不是 Game API Bearer 令牌。
+
+- `GET /api/game/capabilities` 返回 `{ok, version, basePath, authorization, leaseHeader, scopes, actions, maximumActionsPerRequest, maximumActionsPerLease, requiresPausedGame, takesOverGameInputWhileLeased, actionsUseClientThreadSafetyChecks}`。
+- `GET /api/game/state` 返回 `{ok, version, scope:{mode,fields}, snapshot:{...}, control:{paused,leaseActive,canAcquireLease}}`。默认 `limited` 只返回面板所选字段；`all` 仍只包含客户端已加载且有界的状态与截断元数据，不读取服务器、磁盘或无限世界。scope 只能由面板保存，并与内置 Agent 共用持久化配置。
+- `POST /api/game/control/session` 请求体为 `{}`，必须先由面板或快捷键暂停 AI；成功返回 `202` 和 `{ok:true,data:{sessionId,controlToken,state,requiresPausedGame}}`。租约独占外控输入，动作只在客户端 tick 中按现有 allowlist 和安全检查执行，不进入模型规划或聊天时间线。
+- `POST /api/game/actions` 请求体为 `{actions:[...]}`，每个动作都须带齐 `type, forward, strafe, ticks, yawDelta, pitchDelta, targetX, targetY, targetZ, entityId, sourceSlot, targetSlot, itemId, recipeId`；`type` 只能是能力列表中的动作之一，未使用的字段也须提供对应类型的 `0` 或空字符串。成功返回 `202` 和 `{ok:true,data:{actionId:"<UUID>",state:"queued",message:"...",actions:[...]}}`。例如 `{ "actions": [{ "type":"observe", "forward":0, "strafe":0, "ticks":0, "yawDelta":0, "pitchDelta":0, "targetX":0, "targetY":0, "targetZ":0, "entityId":0, "sourceSlot":0, "targetSlot":0, "itemId":"", "recipeId":"" }] }`。动作组有每请求及每租约步数上限，不能同时提交第二组未完成动作。
+- `GET /api/game/actions/{actionId}` 返回 `{ok:true,data:{actionId,state,message,actions:[...]}}`，用于读取每一步的 `pending`、`running`、`completed` 或取消状态。
+- `POST /api/game/control/release` 请求体为 `{}`，并携带当前租约令牌；返回 `{ok:true,data:{sessionId,state,message}}`。释放、暂停切换、急停、世界变化或关闭模块都会停止动作并释放输入；旧租约不能修改新租约状态。
 
 ### World（世界）
 - **AutoShear** 自动剪羊毛
@@ -209,6 +269,8 @@ ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键
 
 配置保存在 `.minecraft/basalt/config.json`（两种加载器共用同一位置与格式），包含模块开关、按键、设置、主题与 HUD 布局。游戏内开关模块、退出设置界面和退出游戏时会保存，并每 600 tick 自动保存一次。
 
+AIControl 的模型列表、名称、选中项、协议与请求标识也保存在 `config.json`，API 密钥单独保存在同目录的 `ai-credentials.json`，不进入普通配置或模块预设。两个文件均位于当前游戏目录的 `basalt` 文件夹；凭据文件是明文，保存时会尽力限制为本机文件所有者访问，请勿分享该文件。修改密钥、清除密钥或删除模型会同步更新凭据，开关模块和重启游戏会恢复已保存的连接信息；任务与对话不会随之恢复。
+
 配置和预设统一使用 UTF-8，先完整写入同目录临时文件，再替换原文件，避免写入中断留下半个 JSON。配置语法损坏时会保留 `config.json.broken-<时间戳>` 副本并使用默认配置启动；无效的单个字段会被跳过并记录日志。如果损坏配置无法备份，本次运行会停止写入配置以保留原件。
 
 ## 多版本开发约定
@@ -220,7 +282,7 @@ ClickGUI 中的"预设"按钮可打开管理面板，点击预设加载，右键
 
 ## 自动发布（GitHub Actions）
 
-- **推送 `v*` 标签**（如 `v0.7.2+1.21.1`）自动触发 `release` 工作流：先检查标签与 `gradle.properties` 的版本一致，再构建双加载器 jar 并验证包内版本，最后创建 GitHub Release 附上对应版本的两个文件；上传后重新下载并比对内容
+- **推送 `v*` 标签**（如 `v0.8.0+1.21.1`）自动触发 `release` 工作流：先检查标签与 `gradle.properties` 的版本一致，再构建三个加载器 jar 并验证包内版本，最后创建 GitHub Release 附上 Fabric、NeoForge 和 Forge 文件；上传后重新下载并比对内容
 - 日常推送 / PR 由 `build` 工作流做编译验证，产物可在 Action 页面下载
 - 发布流程：本地验证 → 更新版本号 → 提交 → `git tag v<版本>+<MC版本> && git push --tags`
 - `scripts/verify_release.py --tag v<版本>+<MC版本>` 可在本地校验包名、Fabric 元数据、NeoForge manifest 与 Minecraft 版本；历史 `0.6.0` 的错误版本附件由独立修复工作流从原标签源码重建，仅修正打包版本并保留历史标签

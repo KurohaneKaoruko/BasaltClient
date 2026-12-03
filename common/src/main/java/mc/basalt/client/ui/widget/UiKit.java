@@ -2,12 +2,13 @@ package mc.basalt.client.ui.widget;
 
 import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.utils.GuiUtil;
-import mc.basalt.client.utils.GuiUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 import java.util.function.Consumer;
@@ -15,20 +16,25 @@ import java.util.function.Supplier;
 
 /**
  * 统一视觉语言的控件库（所有设置类界面共用，保证一致性）。
- * 视觉规范：面板底色 + 1px 边框；悬停亮边框；选中/激活为主题色；文字居中。
+ * Shared rectangular controls and typography for the ClickGUI settings surfaces.
  */
 public final class UiKit {
+    public static final ResourceLocation UI_FONT = ResourceLocation.fromNamespaceAndPath(
+            "basalt-client", "ui");
+    public static final int UI_LINE_HEIGHT = 12;
+    public static final int TEXT_Y_OFFSET = 1;
+
     private UiKit() {
     }
 
     /** 统一配色。 */
-    public static final int BG_WINDOW = new java.awt.Color(18, 18, 22, 245).getRGB();
-    public static final int BG_PANEL = new java.awt.Color(30, 30, 36, 255).getRGB();
-    public static final int BG_PANEL_HOVER = new java.awt.Color(42, 42, 50, 255).getRGB();
-    public static final int BORDER = new java.awt.Color(70, 70, 78, 255).getRGB();
-    public static final int TEXT = 0xFFE8E8EC;
-    public static final int TEXT_DIM = 0xFFB0B0B8;
-    public static final int BTN_HEIGHT = 18;
+    public static final int BG_WINDOW = 0xE908080B;
+    public static final int BG_PANEL = 0xA6060608;
+    public static final int BG_PANEL_HOVER = 0xD91A111F;
+    public static final int BORDER = 0x66544760;
+    public static final int TEXT = 0xFFF0EBF4;
+    public static final int TEXT_DIM = 0xFFB7AFBD;
+    public static final int BTN_HEIGHT = 20;
 
     /** 绘制标准面板底。 */
     public static void panel(GuiGraphics g, int x, int y, int w, int h, boolean hover) {
@@ -38,8 +44,58 @@ public final class UiKit {
 
     /** 居中文字。 */
     public static void centerText(GuiGraphics g, String text, int x, int y, int w, int color) {
-        Minecraft mc = Minecraft.getInstance();
-        g.drawString(mc.font, text, x + (w - mc.font.width(text)) / 2, y, color);
+        drawText(g, text, x + (w - textWidth(text)) / 2, y, color);
+    }
+
+    public static Component styled(String text) {
+        return Component.literal(text).setStyle(Style.EMPTY.withFont(UI_FONT));
+    }
+
+    public static Component styled(Component text) {
+        return text.copy().setStyle(text.getStyle().withFont(UI_FONT));
+    }
+
+    public static int textWidth(String text) {
+        return Minecraft.getInstance().font.width(styled(text));
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    public static String fitText(String text, int maxWidth) {
+        if (maxWidth <= 0 || text.isEmpty()) {
+            return "";
+        }
+        if (textWidth("…") > maxWidth) {
+            return "";
+        }
+        if (textWidth(text) <= maxWidth) {
+            return text;
+        }
+        StringBuilder result = new StringBuilder();
+        int length = text.length();
+        for (int offset = 0; offset < length;) {
+            int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (textWidth(result.toString() + new String(Character.toChars(codePoint)) + "…") > maxWidth) {
+                break;
+            }
+            result.appendCodePoint(codePoint);
+        }
+        return result + "…";
+    }
+
+    public static void drawText(GuiGraphics graphics, String text, int x, int y, int color) {
+        graphics.drawString(Minecraft.getInstance().font, styled(text), x, y + TEXT_Y_OFFSET, color, false);
+    }
+
+    public static void drawText(GuiGraphics graphics, Component text, int x, int y, int color) {
+        graphics.drawString(Minecraft.getInstance().font, styled(text), x, y + TEXT_Y_OFFSET, color, false);
+    }
+
+    public static void drawCenteredText(GuiGraphics graphics, String text, int centerX, int y, int color) {
+        drawText(graphics, text, centerX - textWidth(text) / 2, y, color);
     }
 
     /**
@@ -65,11 +121,17 @@ public final class UiKit {
         @Override
         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             boolean sel = selected != null && selected.get();
-            panel(g, getX(), getY(), this.width, this.height, isHovered() || sel);
-            GuiUtil.border(g, getX(), getY(), this.width, this.height,
-                    sel ? ThemeManager.get().accent() : (isHovered() ? ThemeManager.get().accent() : BORDER));
-            centerText(g, label.get(), getX(), getY() + (this.height - 8) / 2, this.width,
-                    sel || isHovered() ? 0xFFFFFFFF : TEXT_DIM);
+            g.fill(getX(), getY(), getX() + this.width, getY() + this.height,
+                    isHovered() || sel ? BG_PANEL_HOVER : BG_PANEL);
+            g.fill(getX(), getY() + this.height - 1, getX() + this.width,
+                    getY() + this.height, withAlpha(BORDER, isHovered() || sel ? 180 : 95));
+            if (isHovered() || sel) {
+                g.fill(getX(), getY(), getX() + 2, getY() + this.height,
+                        ThemeManager.get().accent());
+            }
+            drawText(g, fitText(label.get(), this.width - 24), getX() + 12,
+                    getY() + (this.height - UI_LINE_HEIGHT) / 2,
+                    sel || isHovered() ? TEXT : TEXT_DIM);
         }
 
         @Override
@@ -101,12 +163,29 @@ public final class UiKit {
         @Override
         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             boolean state = stateGetter.getAsBoolean();
-            panel(g, getX(), getY(), this.width, this.height, isHovered());
-            GuiUtil.border(g, getX(), getY(), this.width, this.height, state ? ThemeManager.get().accent() : BORDER);
+            g.fill(getX(), getY(), getX() + this.width, getY() + this.height,
+                    isHovered() ? BG_PANEL_HOVER : BG_PANEL);
+            g.fill(getX(), getY() + this.height - 1, getX() + this.width,
+                    getY() + this.height, withAlpha(BORDER, isHovered() ? 180 : 95));
             String onText = mc.basalt.client.ui.theme.Lang.get("开", "ON");
             String offText = mc.basalt.client.ui.theme.Lang.get("关", "OFF");
-            centerText(g, label.get() + ": " + (state ? onText : offText),
-                    getX(), getY() + (this.height - 8) / 2, this.width, state ? 0xFFFFFFFF : TEXT_DIM);
+            String value = state ? onText : offText;
+            int chipWidth = textWidth(value) + 12;
+            int chipX = getX() + this.width - 10 - chipWidth;
+            int chipY = getY() + 4;
+            if (state) {
+                g.fill(getX() + 3, getY() + 5, getX() + 5, getY() + this.height - 5,
+                        ThemeManager.get().accent());
+            }
+            g.fill(chipX, chipY, chipX + chipWidth, chipY + this.height - 8,
+                    withAlpha(ThemeManager.get().accent(), state ? 36 : 18));
+            GuiUtil.border(g, chipX, chipY, chipWidth, this.height - 8,
+                    state ? withAlpha(ThemeManager.get().accent(), 180) : BORDER);
+            int textY = getY() + (this.height - UI_LINE_HEIGHT) / 2;
+            drawCenteredText(g, value, chipX + chipWidth / 2, textY,
+                    state ? ThemeManager.get().accent() : TEXT_DIM);
+            drawText(g, fitText(label.get(), Math.max(1, chipX - getX() - 22)),
+                    getX() + 12, textY, TEXT_DIM);
         }
 
         @Override
@@ -144,22 +223,29 @@ public final class UiKit {
             return Mth.clamp(valueGetter.getAsDouble(), min, max);
         }
 
-        private String display() {
+        private String valueText() {
             double v = value();
-            return label.get() + ": " + (v == Math.floor(v) && Math.abs(v) < 1000
+            return v == Math.floor(v) && Math.abs(v) < 1000
                     ? String.valueOf((long) v)
-                    : String.format(java.util.Locale.ROOT, "%.2f", v));
+                    : String.format(java.util.Locale.ROOT, "%.2f", v);
         }
 
         @Override
         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
-            g.fill(getX(), getY(), getX() + this.width, getY() + this.height, BG_PANEL);
+            g.fill(getX(), getY(), getX() + this.width, getY() + this.height,
+                    isHovered() || dragging ? BG_PANEL_HOVER : BG_PANEL);
             double percent = (value() - min) / (max - min);
             int fill = (int) (this.width * Mth.clamp(percent, 0, 1));
-            g.fill(getX(), getY(), getX() + fill, getY() + this.height, ThemeManager.get().accent());
-            GuiUtil.border(g, getX(), getY(), this.width, this.height,
-                    isHovered() || dragging ? ThemeManager.get().accent() : BORDER);
-            centerText(g, display(), getX(), getY() + (this.height - 8) / 2, this.width, 0xFFFFFFFF);
+            g.fill(getX(), getY() + this.height - 2, getX() + this.width, getY() + this.height - 1, BORDER);
+            g.fill(getX(), getY() + this.height - 2, getX() + fill, getY() + this.height - 1, ThemeManager.get().accent());
+            if (isHovered() || dragging) {
+                GuiUtil.border(g, getX(), getY(), this.width, this.height, ThemeManager.get().accent());
+            }
+            String value = valueText();
+            int textY = getY() + (this.height - UI_LINE_HEIGHT) / 2;
+            drawText(g, fitText(label.get(), Math.max(1, this.width - textWidth(value) - 30)),
+                    getX() + 10, textY, TEXT_DIM);
+            drawText(g, value, getX() + this.width - textWidth(value) - 10, textY, TEXT);
         }
 
         @Override
@@ -209,7 +295,7 @@ public final class UiKit {
         public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
             g.fill(getX(), getY(), getX() + this.width, getY() + this.height, color);
             GuiUtil.border(g, getX(), getY(), this.width, this.height,
-                    selected.get() || isHovered() ? 0xFFFFFFFF : 0x50000000);
+                    selected.get() ? ThemeManager.get().accent() : isHovered() ? 0xFFE8EDF5 : 0x70424E60);
         }
 
         @Override

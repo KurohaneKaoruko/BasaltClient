@@ -6,6 +6,7 @@ import mc.basalt.client.event.events.PacketEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
+import mc.basalt.client.system.config.FriendManager;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
@@ -49,6 +50,7 @@ public class Killaura extends Module {
     private final DoubleSetting fov = new DoubleSetting("视野角度", 360.0, 30.0, 360.0, 10.0);
 
     private final BooleanSetting players = new BooleanSetting("攻击玩家", true);
+    private final BooleanSetting ignoreFriends = new BooleanSetting("忽略好友", true);
     private final BooleanSetting mobs = new BooleanSetting("攻击怪物", true);
     private final BooleanSetting animals = new BooleanSetting("攻击动物", false);
     private final BooleanSetting neutralMobs = new BooleanSetting("攻击中立生物", false);
@@ -78,7 +80,7 @@ public class Killaura extends Module {
         super("Killaura", "杀戮光环", "自动攻击允许的周围目标，默认跳过中立生物。", Category.Combat);
         addSetting(rotation); addSetting(priority); addSetting(weapon); addSetting(weaponPriority); addSetting(shieldMode);
         addSetting(range); addSetting(wallsRange); addSetting(fov);
-        addSetting(players); addSetting(mobs); addSetting(animals); addSetting(neutralMobs);
+        addSetting(players); addSetting(ignoreFriends); addSetting(mobs); addSetting(animals); addSetting(neutralMobs);
         addSetting(ignoreNamed); addSetting(ignoreTamed); addSetting(ignorePassive);
         addSetting(onlyOnClick); addSetting(onlyOnLook);
         addSetting(autoSwitch); addSetting(swapBack);
@@ -127,7 +129,7 @@ public class Killaura extends Module {
             switchTimer = 0;
             return;
         }
-        if (mc.screen != null || !mc.player.isAlive() || mc.player.isSpectator()) { stopAttacking(); return; }
+        if (mc.isPaused() || !mc.player.isAlive() || mc.player.isSpectator()) { stopAttacking(); return; }
         // 自动换武器时先让进食、拉弓和其他使用动作完成，避免抢走正在使用的物品。
         if (autoSwitch.get() && (mc.player.isUsingItem() || mc.options.keyUse.isDown())) { stopAttacking(); return; }
         if (pauseOnUse.get() && (mc.player.isUsingItem() || mc.gameMode.isDestroying())) { stopAttacking(); return; }
@@ -213,6 +215,7 @@ public class Killaura extends Module {
         // 类型过滤
         if (entity instanceof Player player) {
             if (!players.get()) return false;
+            if (ignoreFriends.get() && FriendManager.get().isFriend(player)) return false;
             if (player.isCreative()) return false;
             if (shieldMode.get().equals("忽略") && player.isBlocking()) return false;
         } else if (entity instanceof Enemy) {

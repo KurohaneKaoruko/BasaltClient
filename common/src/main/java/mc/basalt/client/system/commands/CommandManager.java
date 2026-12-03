@@ -1,13 +1,16 @@
 package mc.basalt.client.system.commands;
 
 import mc.basalt.client.system.commands.impl.BindCommand;
+import mc.basalt.client.system.commands.impl.FriendCommand;
 import mc.basalt.client.system.commands.impl.HelpCommand;
 import mc.basalt.client.system.commands.impl.HudCommand;
+import mc.basalt.client.system.commands.impl.MacroCommand;
 import mc.basalt.client.system.commands.impl.PanicCommand;
 import mc.basalt.client.system.commands.impl.PresetCommand;
 import mc.basalt.client.system.commands.impl.SaveCommand;
 import mc.basalt.client.system.commands.impl.ThemeCommand;
 import mc.basalt.client.system.commands.impl.ToggleCommand;
+import mc.basalt.client.system.commands.impl.WaypointCommand;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -30,6 +33,9 @@ public class CommandManager {
 
     private void init() {
         add(new BindCommand());
+        add(new FriendCommand());
+        add(new MacroCommand());
+        add(new WaypointCommand());
         add(new ToggleCommand());
         add(new PanicCommand());
         add(new HelpCommand());

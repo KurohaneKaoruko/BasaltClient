@@ -4,8 +4,10 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
+import mc.basalt.client.system.config.FriendManager;
 import mc.basalt.client.system.settings.BooleanSetting;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
 public class TriggerBot extends Module {
@@ -26,6 +28,9 @@ public class TriggerBot extends Module {
             return;
         }
         if (!hit.getEntity().isAlive()) {
+            return;
+        }
+        if (hit.getEntity() instanceof Player player && FriendManager.get().isFriend(player)) {
             return;
         }
         if (autoDelay.get() && mc.player.getAttackStrengthScale(0.5f) < 1.0f) {

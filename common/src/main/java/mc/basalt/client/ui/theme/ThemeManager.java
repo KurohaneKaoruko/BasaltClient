@@ -20,6 +20,11 @@ public final class ThemeManager {
     private int listMode = LIST_ACCENT;
     private boolean hudBackground = true;
     private float hudBackgroundAlpha = 0.50f;
+    private boolean onlyEnabledModules;
+    private boolean moduleTooltips = true;
+    private boolean categoryCounts = true;
+    private float clickGuiBackdropAlpha = 0.39f;
+    private float clickGuiPanelAlpha = 0.66f;
     private String language = "zh";
 
     private ThemeManager() {
@@ -116,6 +121,52 @@ public final class ThemeManager {
             throw new IllegalArgumentException("HUD background alpha must be finite");
         }
         this.hudBackgroundAlpha = Math.max(0f, Math.min(1f, hudBackgroundAlpha));
+    }
+
+    public boolean isOnlyEnabledModules() {
+        return onlyEnabledModules;
+    }
+
+    public void setOnlyEnabledModules(boolean onlyEnabledModules) {
+        this.onlyEnabledModules = onlyEnabledModules;
+    }
+
+    public boolean isModuleTooltipsEnabled() {
+        return moduleTooltips;
+    }
+
+    public void setModuleTooltipsEnabled(boolean moduleTooltips) {
+        this.moduleTooltips = moduleTooltips;
+    }
+
+    public boolean isCategoryCountsEnabled() {
+        return categoryCounts;
+    }
+
+    public void setCategoryCountsEnabled(boolean categoryCounts) {
+        this.categoryCounts = categoryCounts;
+    }
+
+    public float getClickGuiBackdropAlpha() {
+        return clickGuiBackdropAlpha;
+    }
+
+    public void setClickGuiBackdropAlpha(float clickGuiBackdropAlpha) {
+        if (!Float.isFinite(clickGuiBackdropAlpha)) {
+            throw new IllegalArgumentException("ClickGUI backdrop alpha must be finite");
+        }
+        this.clickGuiBackdropAlpha = Math.max(0f, Math.min(0.8f, clickGuiBackdropAlpha));
+    }
+
+    public float getClickGuiPanelAlpha() {
+        return clickGuiPanelAlpha;
+    }
+
+    public void setClickGuiPanelAlpha(float clickGuiPanelAlpha) {
+        if (!Float.isFinite(clickGuiPanelAlpha)) {
+            throw new IllegalArgumentException("ClickGUI panel alpha must be finite");
+        }
+        this.clickGuiPanelAlpha = Math.max(0.2f, Math.min(1f, clickGuiPanelAlpha));
     }
 
     public String getLanguage() {

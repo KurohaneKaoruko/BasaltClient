@@ -1,11 +1,14 @@
 package mc.basalt.client.mixin;
 
 import mc.basalt.client.BasaltClient;
+import mc.basalt.client.system.modules.ai.AIControl;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * NoSlow：物品使用时的移动减速系数 0.2 → 1.0（不减速）。
@@ -18,5 +21,11 @@ public class MixinLocalPlayer {
             return 1.0f;
         }
         return original;
+    }
+
+    // Separate AI movement steps must not become vanilla's double-tap sprint gesture.
+    @Inject(method = "hasEnoughImpulseToStartSprinting", at = @At("HEAD"), cancellable = true)
+    private void basalt$preventAiMovementAutoSprint(CallbackInfoReturnable<Boolean> cir) {
+        if (AIControl.isMovementActive()) cir.setReturnValue(false);
     }
 }

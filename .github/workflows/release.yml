@@ -1,4 +1,4 @@
-# 自动发布：推送 v* 标签时构建并创建 GitHub Release，附上双加载器 mod 文件
+# 自动发布：推送 v* 标签时构建并创建 GitHub Release，附上三个加载器 mod 文件
 name: release
 
 on:
@@ -52,6 +52,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           VERSION="${TAG#v}"
+          FORGE_VERSION="${VERSION%%+*}+1.20.1"
           NOTES="docs/releases/$VERSION.md"
           if [ ! -f "$NOTES" ]; then
             NOTES="$RUNNER_TEMP/release-notes.md"
@@ -61,7 +62,8 @@ jobs:
           gh release create "$TAG" --verify-tag --latest \
             --title "玄武岩CLIENT $TAG" --notes-file "$NOTES" \
             "fabric/build/libs/basalt-client-fabric-$VERSION.jar" \
-            "neoforge/build/libs/basalt-client-neoforge-$VERSION.jar"
+            "neoforge/build/libs/basalt-client-neoforge-$VERSION.jar" \
+            "forge/build/libs/basalt-client-forge-$FORGE_VERSION.jar"
 
       - name: verify published downloads
         env:
@@ -69,8 +71,13 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           VERSION="${TAG#v}"
-          gh release download "$TAG" --pattern "basalt-client-*-$VERSION.jar" --dir "$RUNNER_TEMP/published"
+          FORGE_VERSION="${VERSION%%+*}+1.20.1"
+          gh release download "$TAG" \
+            --pattern "basalt-client-fabric-$VERSION.jar" \
+            --pattern "basalt-client-neoforge-$VERSION.jar" \
+            --pattern "basalt-client-forge-$FORGE_VERSION.jar" \
+            --dir "$RUNNER_TEMP/published"
           python3 scripts/verify_release.py --tag "$TAG" --artifacts-dir "$RUNNER_TEMP/published"
-          for LOADER in fabric neoforge; do
-            cmp "$LOADER/build/libs/basalt-client-$LOADER-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-$LOADER-$VERSION.jar"
-          done
+          cmp "fabric/build/libs/basalt-client-fabric-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-fabric-$VERSION.jar"
+          cmp "neoforge/build/libs/basalt-client-neoforge-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-neoforge-$VERSION.jar"
+          cmp "forge/build/libs/basalt-client-forge-$FORGE_VERSION.jar" "$RUNNER_TEMP/published/basalt-client-forge-$FORGE_VERSION.jar"

@@ -19,4 +19,16 @@ public final class GuiUtil {
         graphics.fill(x, y + 1, x + 1, y + height - 1, color);           // 左
         graphics.fill(x + width - 1, y + 1, x + width, y + height, color); // 右
     }
+
+    public static void roundedFill(GuiGraphics graphics, int x, int y, int width, int height, int radius, int color) {
+        if (width <= 0 || height <= 0) return;
+        int boundedRadius = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
+        graphics.fill(x, y + boundedRadius, x + width, y + height - boundedRadius, color);
+        for (int row = 0; row < boundedRadius; row++) {
+            double distance = boundedRadius - row - 0.5;
+            int inset = (int) Math.ceil(boundedRadius - Math.sqrt(boundedRadius * boundedRadius - distance * distance));
+            graphics.fill(x + inset, y + row, x + width - inset, y + row + 1, color);
+            graphics.fill(x + inset, y + height - row - 1, x + width - inset, y + height - row, color);
+        }
+    }
 }

@@ -7,6 +7,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.system.settings.KeybindSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.system.settings.Setting;
 
@@ -33,6 +34,8 @@ final class ModuleConfig {
                     settings.addProperty(setting.getName(), number.get());
                 } else if (setting instanceof ModeSetting mode) {
                     settings.addProperty(setting.getName(), mode.get());
+                } else if (setting instanceof KeybindSetting keybind) {
+                    settings.addProperty(setting.getName(), keybind.get());
                 }
             }
             state.add("settings", settings);
@@ -117,6 +120,13 @@ final class ModuleConfig {
                 throw new IllegalArgumentException("Unknown mode: " + parsed);
             }
             return () -> mode.set(parsed);
+        }
+        if (setting instanceof KeybindSetting keybind) {
+            int parsed = ConfigValues.integer(value);
+            if (!KeybindSetting.isValidKey(parsed)) {
+                throw new IllegalArgumentException("Invalid keyboard binding: " + parsed);
+            }
+            return () -> keybind.set(parsed);
         }
         return null;
     }

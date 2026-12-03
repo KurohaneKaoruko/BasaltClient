@@ -35,8 +35,22 @@ def verify_properties(root, tag):
     return version, minecraft
 
 
+def packaged_version(loader, version):
+    if loader == "forge":
+        return f"{version.split('+', 1)[0]}+1.20.1"
+    return version
+
+
+def packaged_minecraft(loader, minecraft):
+    return "1.20.1" if loader == "forge" else minecraft
+
+
 def verify_artifact(path, loader, version, minecraft):
-    require(path.name == f"basalt-client-{loader}-{version}.jar", f"Unexpected artifact name: {path.name}")
+    require(loader in ("fabric", "neoforge", "forge"), f"Unknown loader: {loader}")
+    artifact_version = packaged_version(loader, version)
+    artifact_minecraft = packaged_minecraft(loader, minecraft)
+    require(path.name == f"basalt-client-{loader}-{artifact_version}.jar",
+            f"Unexpected artifact name: {path.name}")
     with ZipFile(path) as jar:
         require(jar.testzip() is None, f"Corrupted jar: {path}")
         require("mc/basalt/client/BasaltClient.class" in jar.namelist(), f"Missing client classes: {path}")
@@ -47,18 +61,34 @@ def verify_artifact(path, loader, version, minecraft):
         if loader == "fabric":
             metadata = json.loads(jar.read("fabric.mod.json"))
             require(metadata["id"] == "basalt-client", f"Unexpected Fabric mod id: {path}")
-            require(metadata["version"] == version, f"Fabric metadata version mismatch: {path}")
-            require(metadata["depends"]["minecraft"] == f"~{minecraft}", f"Fabric Minecraft version mismatch: {path}")
-        else:
+            require(metadata["version"] == artifact_version, f"Fabric metadata version mismatch: {path}")
+            require(metadata["depends"]["minecraft"] == f"~{artifact_minecraft}",
+                    f"Fabric Minecraft version mismatch: {path}")
+        elif loader == "neoforge":
             metadata = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode("utf-8"))
             mod = next((item for item in metadata["mods"] if item["modId"] == "basaltclient"), None)
             require(mod is not None, f"Missing NeoForge mod declaration: {path}")
             manifest = jar.read("META-INF/MANIFEST.MF").decode("utf-8").replace("\r\n", "\n").replace("\n ", "")
             fields = dict(line.split(": ", 1) for line in manifest.splitlines() if ": " in line)
-            require(fields.get("Implementation-Version") == version, f"NeoForge manifest version mismatch: {path}")
-            require(mod["version"] in (version, "${file.jarVersion}"), f"NeoForge metadata version mismatch: {path}")
+            require(fields.get("Implementation-Version") == artifact_version,
+                    f"NeoForge manifest version mismatch: {path}")
+            require(mod["version"] in (artifact_version, "${file.jarVersion}"),
+                    f"NeoForge metadata version mismatch: {path}")
             dependency = next(item for item in metadata["dependencies"]["basaltclient"] if item["modId"] == "minecraft")
-            require(dependency["versionRange"].startswith(f"[{minecraft},"), f"NeoForge Minecraft version mismatch: {path}")
+            require(dependency["versionRange"].startswith(f"[{artifact_minecraft},"),
+                    f"NeoForge Minecraft version mismatch: {path}")
+        else:
+            metadata = tomllib.loads(jar.read("META-INF/mods.toml").decode("utf-8"))
+            mod = next((item for item in metadata["mods"] if item["modId"] == "basaltclient"), None)
+            require(mod is not None, f"Missing Forge mod declaration: {path}")
+            require(mod["version"] == artifact_version, f"Forge metadata version mismatch: {path}")
+            manifest = jar.read("META-INF/MANIFEST.MF").decode("utf-8").replace("\r\n", "\n").replace("\n ", "")
+            fields = dict(line.split(": ", 1) for line in manifest.splitlines() if ": " in line)
+            require(fields.get("Implementation-Version") == artifact_version,
+                    f"Forge manifest version mismatch: {path}")
+            dependency = next(item for item in metadata["dependencies"]["basaltclient"] if item["modId"] == "minecraft")
+            require(dependency["versionRange"].startswith(f"[{artifact_minecraft},"),
+                    f"Forge Minecraft version mismatch: {path}")
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -73,9 +103,9 @@ def main():
     print(f"Verified {args.tag}: mod_version={version}, minecraft_version={minecraft}")
     if args.properties_only:
         return
-    for loader in ("fabric", "neoforge"):
+    for loader in ("fabric", "neoforge", "forge"):
         directory = args.artifacts_dir if args.artifacts_dir is not None else args.root / loader / "build/libs"
-        path = directory / f"basalt-client-{loader}-{version}.jar"
+        path = directory / f"basalt-client-{loader}-{packaged_version(loader, version)}.jar"
         digest = verify_artifact(path, loader, version, minecraft)
         print(f"Verified {path}: sha256:{digest}")
 

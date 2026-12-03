@@ -38,6 +38,7 @@ public final class Lang {
             Map.entry("Fullbright", "Permanent full brightness."),
             Map.entry("XRay", "Shows only ores."),
             Map.entry("Freecam", "Detached camera; your body stays put."),
+            Map.entry("FluidVision", "Removes fluid fog and screen overlays to reveal the surroundings."),
             Map.entry("Zoom", "Lower FOV like binoculars while enabled."),
             Map.entry("NoWeather", "Removes rain and thunder client-side."),
             Map.entry("FastPlace", "Removes block place delay."),
@@ -63,7 +64,15 @@ public final class Lang {
             Map.entry("AntiHunger", "Reduces server-side hunger drain."),
             Map.entry("LongJump", "Boosts horizontal jump distance."),
             Map.entry("NoRender", "Removes various screen overlays."),
-            Map.entry("AutoMine", "Mines the targeted block; Smart waits for a harvesting tool, Continuous also allows hand mining."));
+            Map.entry("AutoReplenish", "Refills low hotbar stacks from matching main-inventory stacks."),
+            Map.entry("AutoWalk", "Walks in a selected direction until manual movement or automation takes control."),
+            Map.entry("AutoBreed", "Feeds eligible adult animals with matching hotbar food."),
+            Map.entry("StorageESP", "Highlights loaded storage containers within a bounded scan and render range."),
+            Map.entry("AutoMine", "Mines the targeted block; Smart waits for a harvesting tool, Continuous also allows hand mining."),
+            Map.entry("ReverseStep", "Adds a controlled downward impulse toward a safe nearby landing."),
+            Map.entry("HoleESP", "Marks safe one-block holes in already loaded chunks."),
+            Map.entry("AutoMend", "Uses hotbar experience bottles to repair damaged equipped Mending gear."),
+            Map.entry("WaypointESP", "Marks saved waypoints in the current dimension."));
 
     private Lang() {
     }

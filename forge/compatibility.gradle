@@ -1,0 +1,68 @@
+// Keep the 1.21 shared tree authoritative. Only this module consumes this generated
+// 1.20.1 view; native mixin/signature and algorithm changes live in src/main/java.
+// Literal API substitutions are kept here instead of forking large GUI/AI classes.
+def substitutions = [
+	'ResourceLocation.fromNamespaceAndPath(': 'new ResourceLocation(',
+	'ResourceLocation.parse(': 'new ResourceLocation(',
+	'import net.minecraft.core.component.DataComponents;': '',
+	'stack.get(DataComponents.FOOD)': 'stack.getFoodProperties(null)',
+	'food.nutrition()': 'food.getNutrition()',
+	'food.effects()': 'food.getEffects()',
+	'entry.addProperty("effect", effect.getEffect().unwrapKey()': 'entry.addProperty("effect", BuiltInRegistries.MOB_EFFECT.getResourceKey(effect.getEffect())',
+	'current.actions.getFirst()': 'current.actions.get(0)',
+	'target.actions.getFirst()': 'target.actions.get(0)',
+	'actions.getFirst()': 'actions.get(0)',
+	'plan.getFirst()': 'plan.get(0)',
+	'import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;': '',
+	'EnchantmentHelper.has(candidate, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)': 'EnchantmentHelper.hasBindingCurse(candidate)',
+	'net.minecraft.network.protocol.common.ServerboundKeepAlivePacket': 'net.minecraft.network.protocol.game.ServerboundKeepAlivePacket',
+	'import net.minecraft.client.DeltaTracker;': '',
+	'DeltaTracker tickCounter': 'float tickCounter',
+	'tickCounter.getGameTimeDeltaPartialTick(true)': 'tickCounter',
+	'public boolean mouseScrolled(double x, double y, double horizontal, double vertical)': 'public boolean mouseScrolled(double x, double y, double vertical)',
+	'public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)': 'public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount)',
+	'super.mouseScrolled(x, y, horizontal, vertical)': 'super.mouseScrolled(x, y, vertical)',
+	'super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)': 'super.mouseScrolled(mouseX, mouseY, verticalAmount)',
+	'Math.clamp((long) base[0] + offsetX, 0, Math.max(0, screenWidth - w))': 'Math.max(0L, Math.min((long) Math.max(0, screenWidth - w), (long) base[0] + offsetX))',
+	'Math.clamp((long) base[1] + offsetY, 0, Math.max(0, screenHeight - h))': 'Math.max(0L, Math.min((long) Math.max(0, screenHeight - h), (long) base[1] + offsetY))',
+	'for (var holder : minecraft.level.getRecipeManager().getRecipes()) {': 'for (ResourceLocation recipeId : minecraft.level.getRecipeManager().getRecipeIds().toList()) {\n            var holder = minecraft.level.getRecipeManager().byKey(recipeId).orElse(null);\n            if (holder == null) continue;',
+	'holder.value()': 'holder',
+	'entry.addProperty("recipeId", holder.id().toString());': 'entry.addProperty("recipeId", holder.getId().toString());',
+	'holder.id().toString()': 'recipeId.toString()',
+	'minecraft.player.canInteractWithBlock(target, minecraft.player.blockInteractionRange())': 'minecraft.player.canReach(target, 0.0)',
+	'minecraft.player.canInteractWithBlock(miningPosition, minecraft.player.blockInteractionRange())': 'minecraft.player.canReach(miningPosition, 0.0)',
+	'.blockInteractionRange()': '.getBlockReach()',
+	'minecraft.player.canInteractWithEntity(entity, 3.5)': 'minecraft.player.canReach(entity, 0.0)',
+	'import net.minecraft.world.entity.ai.attributes.Attributes;': 'import net.minecraft.world.entity.ai.attributes.Attributes;\nimport net.minecraftforge.common.ForgeMod;',
+	'Attributes.STEP_HEIGHT': 'ForgeMod.STEP_HEIGHT_ADDITION.get()',
+	'instance.setBaseValue(height.get());': 'instance.setBaseValue(height.get() - 0.6);',
+	'Holder<net.minecraft.world.effect.MobEffect> nv': 'net.minecraft.world.effect.MobEffect nv',
+	'mc.level.addEntity(fakePlayer)': 'mc.level.addPlayer(fakePlayer.getId(), fakePlayer)',
+	'BufferBuilder buffer = Tesselator.getInstance()': 'BufferBuilder buffer = Tesselator.getInstance().getBuilder();\n        buffer',
+	'buffer.build()': 'buffer.end()',
+	'buffer.addVertex(matrix,': 'buffer.vertex(matrix,',
+	'.setColor(r, g, b, a);': '.color(r, g, b, a).endVertex();',
+	'turnPlayer(D)V': 'turnPlayer()V',
+ 'renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta)': 'renderBackground(GuiGraphics graphics)',
+ 'renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta)': 'renderBackground(GuiGraphics context)',
+ 'this.renderBackground(context, mouseX, mouseY, delta)': 'this.renderBackground(context)',
+ 'super.renderBackground(graphics, mouseX, mouseY, delta)': 'super.renderBackground(graphics)',
+]
+
+tasks.register('prepareCommonSources', Sync) {
+	group = 'build'
+	description = 'Prepare the shared sources with Forge 1.20.1 API substitutions'
+	inputs.property 'substitutions', substitutions
+	// Adding an override also invalidates this task and removes the generated duplicate.
+	inputs.files(fileTree('src/main/java') { include '**/*.java' })
+	from('../common/src/main/java') {
+		exclude 'mc/basalt/client/mixin/MixinDeltaTracker.java'
+		exclude { entry -> file("src/main/java/${entry.path}").isFile() }
+		filteringCharset = 'UTF-8'
+		filter { line ->
+			substitutions.each { original, replacement -> line = line.replace(original, replacement) }
+			line
+		}
+	}
+	into layout.buildDirectory.dir('generated/sources/common/java')
+}

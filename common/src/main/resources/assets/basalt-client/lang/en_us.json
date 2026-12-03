@@ -1,5 +1,11 @@
 {
 	"key.basalt.clickgui": "Open ClickGUI",
-	"key.basalt.hudeditor": "Open HUD Editor",
-	"category.basalt.client": "Basalt Client"
+	"category.basalt.client": "Basalt Client",
+	"category.basalt.freecam": "Basalt Freecam",
+	"key.basalt.freecam.forward": "Freecam: Forward",
+	"key.basalt.freecam.back": "Freecam: Back",
+	"key.basalt.freecam.left": "Freecam: Left",
+	"key.basalt.freecam.right": "Freecam: Right",
+	"key.basalt.freecam.up": "Freecam: Up",
+	"key.basalt.freecam.down": "Freecam: Down"
 }

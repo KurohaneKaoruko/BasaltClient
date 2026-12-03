@@ -1,7 +1,8 @@
 package mc.basalt.client.gui;
 
 import mc.basalt.client.ui.widget.UiKit;
-import mc.basalt.client.utils.GuiUtil;
+import mc.basalt.client.ui.widget.ClickGuiLayout;
+import mc.basalt.client.ui.theme.ThemeManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 设置类页面的统一基类：居中窗口框架 + 单列行式布局 + 滚动。
+ * 一级设置页的全屏 ClickGUI 布局：共享导航 + 紧凑分区 + 滚动。
  * 子类通过 header()/addWidget()/gap() 以光标方式排列内容，
  * 滚动偏移由基类统一应用，杜绝各页面手写坐标导致的错位。
  */
@@ -20,13 +21,12 @@ public abstract class BasaltPanelScreen extends Screen {
     protected int windowX;
     protected int windowY;
     protected int windowWidth = 300;
-    protected int windowHeight = 240;
-    protected int contentWidth = 260;
+    protected int contentWidth = 560;
 
     private record RowWidget(AbstractWidget widget, int baseY) {
     }
 
-    private record RowLabel(String text, int x, int baseY) {
+    private record RowLabel(String text, int x, int baseY, boolean section) {
     }
 
     private final List<RowWidget> rows = new ArrayList<>();
@@ -47,13 +47,14 @@ public abstract class BasaltPanelScreen extends Screen {
 
     /** 子类 init 里先调用：初始化窗口与光标。 */
     protected void beginLayout(int windowWidth, int windowHeight) {
-        this.windowWidth = Math.min(windowWidth, this.width - 10);
-        this.windowHeight = Math.min(windowHeight, this.height - 10);
+        ClickGuiLayout.Frame frame = ClickGuiLayout.frame(this.width, this.height);
+        this.windowWidth = Math.max(1, Math.min(Math.max(windowWidth, 760), Math.max(1, this.width - 40)));
         this.windowX = (this.width - this.windowWidth) / 2;
-        this.windowY = (this.height - this.windowHeight) / 2;
-        this.contentTop = windowY + 40;
-        this.contentBottom = windowY + windowHeight - 36;
-        this.cursor = windowY + 44;
+        this.windowY = frame.contentTop();
+        this.contentTop = windowY + 38;
+        this.contentBottom = Math.max(contentTop + 1, frame.contentBottom());
+        this.contentWidth = Math.max(1, Math.min(this.windowWidth, Math.max(1, this.width - 40)));
+        this.cursor = contentTop;
         this.scrollOffset = 0;
         rows.clear();
         rowLabels.clear();
@@ -62,13 +63,22 @@ public abstract class BasaltPanelScreen extends Screen {
 
     /** 分区标题。 */
     protected void header(String text) {
-        rowLabels.add(new RowLabel(text, contentX(), cursor));
+        rowLabels.add(new RowLabel(text, contentX(), cursor, true));
+        cursor += 21;
+    }
+
+    /** Secondary helper text inside the settings panel. */
+    protected void note(String text) {
+        rowLabels.add(new RowLabel(text, contentX(), cursor, false));
         cursor += 16;
     }
 
     /** 添加控件并推进光标。 */
     protected void addWidget(AbstractWidget widget) {
-        place(widget, cursor);
+        widget.setX(contentX());
+        widget.setY(cursor - scrollOffset);
+        rows.add(new RowWidget(widget, cursor));
+        addRenderableWidget(widget);
         cursor += widget.getHeight() + 4;
     }
 
@@ -85,22 +95,17 @@ public abstract class BasaltPanelScreen extends Screen {
             w.setX(contentX() + i * (cell + 6));
             w.setY(baseY - scrollOffset);
             w.setWidth(cell);
-            w.setHeight(Math.max(w.getHeight(), 18));
+            w.setHeight(Math.max(w.getHeight(), BTN_H));
             rows.add(new RowWidget(w, baseY));
             addRenderableWidget(w);
         }
         cursor += BTN_H + 4;
     }
 
-    private static final int BTN_H = 18;
+    private static final int BTN_H = 20;
 
     protected void gap(int px) {
         cursor += px;
-    }
-
-    private void place(AbstractWidget widget, int baseY) {
-        widget.setX(contentX());
-        widget.setY(baseY - scrollOffset);
     }
 
     private int maxScroll() {
@@ -109,36 +114,56 @@ public abstract class BasaltPanelScreen extends Screen {
 
     private void applyScroll() {
         for (RowWidget row : rows) {
-            row.widget().setY(row.baseY() - scrollOffset);
-            row.widget().visible = row.baseY() - scrollOffset >= contentTop - BTN_H
-                    && row.baseY() - scrollOffset <= contentBottom;
-        }
-        for (RowLabel label : rowLabels) {
-            // 标签跟随滚动（渲染时裁剪由可见性近似处理）
+            int y = row.baseY() - scrollOffset;
+            row.widget().setY(y);
+            row.widget().visible = y + row.widget().getHeight() > contentTop && y < contentBottom;
         }
     }
 
     /** 绘制窗口框架 + 全部内容。子类在自绘内容之外调用。 */
     protected void renderPanel(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, this.width, this.height, 0xB0000000);
-        context.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, UiKit.BG_WINDOW);
-        GuiUtil.border(context, windowX, windowY, windowWidth, windowHeight, UiKit.BG_PANEL_HOVER);
-        context.drawString(this.font, this.title, windowX + 12, windowY + 12, 0xFFFFFFFF);
-        context.fill(windowX, windowY + 28, windowX + windowWidth, windowY + 29, UiKit.BORDER);
+        int backdropAlpha = Math.round(ThemeManager.get().getClickGuiBackdropAlpha() * 255);
+        context.fill(0, 0, this.width, this.height, backdropAlpha << 24);
+        ClickGuiNavigation.render(context, mouseX, mouseY, width, height, selectedPage());
+        UiKit.drawText(context, this.title, windowX + 2, windowY + 10, UiKit.TEXT);
+        context.fill(windowX, windowY + 27, windowX + windowWidth, windowY + 28,
+                ThemeManager.get().accent());
 
-        context.enableScissor(windowX, contentTop, windowX + windowWidth, contentBottom);
-        for (RowWidget row : rows) {
-            if (row.widget().visible) {
-                row.widget().render(context, mouseX, mouseY, delta);
-            }
-        }
+        context.enableScissor(windowX, contentTop, windowX + windowWidth, Math.min(height, contentBottom));
         for (RowLabel label : rowLabels) {
             int ly = label.baseY() - scrollOffset;
             if (ly >= contentTop && ly <= contentBottom) {
-                context.drawString(this.font, label.text(), label.x(), ly, 0xFF909090);
+                if (label.section()) {
+                    context.fill(label.x(), ly, label.x() + contentWidth, ly + 20, 0xD9050507);
+                    context.fill(label.x(), ly + 19, label.x() + contentWidth, ly + 20,
+                        ThemeManager.get().accent());
+                    UiKit.drawText(context, label.text(), label.x() + 8, ly + 4, UiKit.TEXT);
+                } else {
+                    UiKit.drawText(context, label.text(), label.x(), ly, UiKit.TEXT_DIM);
+                }
             }
         }
+        super.render(context, mouseX, mouseY, delta);
         context.disableScissor();
+    }
+
+    @Override
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        renderPanel(context, mouseX, mouseY, delta);
+    }
+
+    protected abstract int selectedPage();
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int page = ClickGuiNavigation.pageAt(mouseX, mouseY, width, height);
+            if (page >= 0) {
+                ClickGuiNavigation.open(minecraft, BasaltClickGUI.INSTANCE, page);
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     /** 滚轮。 */
@@ -150,6 +175,16 @@ public abstract class BasaltPanelScreen extends Screen {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (mouseX < windowX || mouseX >= windowX + windowWidth
+                || mouseY < contentTop || mouseY >= contentBottom) {
+            return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        }
+        return panelScrolled(verticalAmount)
+                || super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     /** 滚动到顶部（重建内容后调用）。 */

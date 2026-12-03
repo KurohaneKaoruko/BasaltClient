@@ -5,8 +5,10 @@ import com.google.gson.JsonObject;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
+import mc.basalt.client.system.modules.ai.AIControl;
 import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.hud.HudManager;
+import mc.basalt.client.ui.hud.elements.InfoElement;
 import mc.basalt.client.ui.theme.ThemeManager;
 
 import java.io.IOException;
@@ -37,19 +39,32 @@ public class ConfigManager {
         themeJson.addProperty("listMode", theme.getListMode());
         themeJson.addProperty("hudBackground", theme.isHudBackgroundEnabled());
         themeJson.addProperty("hudBackgroundAlpha", theme.getHudBackgroundAlpha());
+        themeJson.addProperty("onlyEnabledModules", theme.isOnlyEnabledModules());
+        themeJson.addProperty("moduleTooltips", theme.isModuleTooltipsEnabled());
+        themeJson.addProperty("categoryCounts", theme.isCategoryCountsEnabled());
+        themeJson.addProperty("clickGuiBackdropAlpha", theme.getClickGuiBackdropAlpha());
+        themeJson.addProperty("clickGuiPanelAlpha", theme.getClickGuiPanelAlpha());
         themeJson.addProperty("language", theme.getLanguage());
         json.add("theme", themeJson);
 
         JsonObject hudJson = new JsonObject();
+        hudJson.addProperty("visible", HudManager.get().isVisible());
+        hudJson.addProperty("notifications", HudManager.get().isNotificationsVisible());
         for (HudElement element : HudManager.get().getElements()) {
             JsonObject elementJson = new JsonObject();
             elementJson.addProperty("anchor", element.getAnchor().name());
             elementJson.addProperty("offsetX", element.getOffsetX());
             elementJson.addProperty("offsetY", element.getOffsetY());
             elementJson.addProperty("enabled", element.isEnabled());
+            if (element instanceof InfoElement info) {
+                elementJson.addProperty("coordinates", info.isCoordinatesVisible());
+                elementJson.addProperty("fps", info.isFpsVisible());
+            }
             hudJson.add(element.getName(), elementJson);
         }
         json.add("hud", hudJson);
+        Module aiModule = Modules.get().getByName("AIControl");
+        if (aiModule instanceof AIControl ai) json.add("aiControl", ai.captureModelConfiguration());
 
         try {
             JsonFileStore.write(configFile(), json);
@@ -68,6 +83,7 @@ public class ConfigManager {
     static void load(Path file) {
         savingBlocked = false;
         if (Files.notExists(file)) {
+            restoreAiModels(new JsonObject(), file);
             return;
         }
 
@@ -77,17 +93,28 @@ public class ConfigManager {
         } catch (IOException e) {
             BasaltClient.LOG.error("Failed to load configuration from {}", file, e);
             preserveInvalidConfig(file);
+            restoreAiModels(new JsonObject(), file);
             return;
         }
 
         boolean wasBatchApplying = Module.batchApplying;
         Module.batchApplying = true;
         try {
+            restoreAiModels(json, file);
             read(json, "modules", value -> ModuleConfig.loadConfig(ConfigValues.object(value)));
             read(json, "theme", value -> loadTheme(ConfigValues.object(value)));
             read(json, "hud", value -> loadHud(ConfigValues.object(value)));
         } finally {
             Module.batchApplying = wasBatchApplying;
+        }
+    }
+
+    private static void restoreAiModels(JsonObject root, Path file) {
+        Module module = Modules.get().getByName("AIControl");
+        if (module instanceof AIControl ai) {
+            JsonElement value = root.get("aiControl");
+            ai.restoreModelConfiguration(value != null && value.isJsonObject() ? value.getAsJsonObject() : null,
+                    file.resolveSibling("ai-credentials.json"));
         }
     }
 
@@ -111,10 +138,17 @@ public class ConfigManager {
         read(json, "listMode", value -> theme.setListMode(ConfigValues.integer(value)));
         read(json, "hudBackground", value -> theme.setHudBackgroundEnabled(ConfigValues.bool(value)));
         read(json, "hudBackgroundAlpha", value -> theme.setHudBackgroundAlpha((float) ConfigValues.number(value)));
+        read(json, "onlyEnabledModules", value -> theme.setOnlyEnabledModules(ConfigValues.bool(value)));
+        read(json, "moduleTooltips", value -> theme.setModuleTooltipsEnabled(ConfigValues.bool(value)));
+        read(json, "categoryCounts", value -> theme.setCategoryCountsEnabled(ConfigValues.bool(value)));
+        read(json, "clickGuiBackdropAlpha", value -> theme.setClickGuiBackdropAlpha((float) ConfigValues.number(value)));
+        read(json, "clickGuiPanelAlpha", value -> theme.setClickGuiPanelAlpha((float) ConfigValues.number(value)));
         read(json, "language", value -> theme.setLanguage(ConfigValues.string(value)));
     }
 
     private static void loadHud(JsonObject json) {
+        read(json, "visible", value -> HudManager.get().setVisible(ConfigValues.bool(value)));
+        read(json, "notifications", value -> HudManager.get().setNotificationsVisible(ConfigValues.bool(value)));
         for (HudElement element : HudManager.get().getElements()) {
             read(json, element.getName(), value -> {
                 JsonObject state = ConfigValues.object(value);
@@ -122,6 +156,10 @@ public class ConfigManager {
                 read(state, "offsetX", offset -> element.setOffsetX(ConfigValues.integer(offset)));
                 read(state, "offsetY", offset -> element.setOffsetY(ConfigValues.integer(offset)));
                 read(state, "enabled", enabled -> element.setEnabled(ConfigValues.bool(enabled)));
+                if (element instanceof InfoElement info) {
+                    read(state, "coordinates", enabled -> info.setCoordinatesVisible(ConfigValues.bool(enabled)));
+                    read(state, "fps", enabled -> info.setFpsVisible(ConfigValues.bool(enabled)));
+                }
             });
         }
     }

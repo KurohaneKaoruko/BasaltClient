@@ -2,14 +2,17 @@ package mc.basalt.client.gui;
 
 import mc.basalt.client.event.events.MouseEvent;
 import mc.basalt.client.system.config.ConfigManager;
+import mc.basalt.client.system.config.MacroManager;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.movement.Scaffold;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.system.settings.KeybindSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.system.settings.Setting;
 import mc.basalt.client.ui.theme.Lang;
 import mc.basalt.client.ui.theme.ThemeManager;
+import mc.basalt.client.ui.widget.UiKit;
 import mc.basalt.client.utils.GuiUtil;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -28,23 +31,29 @@ import java.util.List;
 
 /** 固定标题和底部操作；设置在独立的可滚动区域中显示。 */
 public class ModuleSettingsScreen extends Screen {
-    private static final int ROW_HEIGHT = 22;
-    private static final int GAP = 6;
-    private static final int PADDING = 12;
+    private static final int ROW_HEIGHT = 21;
+    private static final int GAP = 5;
+    private static final int PADDING = 16;
 
     private final Module module;
     private final Screen parent;
     private final List<Row> rows = new ArrayList<>();
     private final List<AbstractWidget> footer = new ArrayList<>();
+    private final List<BindingRow> bindingRows = new ArrayList<>();
     private final boolean startBinding;
     private List<FormattedCharSequence> description = List.of();
     private boolean initialized;
     private boolean waitingForBind;
+    private String bindingError;
+    private KeybindSetting waitingForSetting;
     private Button bindButton;
     private int windowX, windowY, windowWidth, windowHeight;
     private int bodyTop, bodyBottom, contentHeight, scrollOffset;
 
     private record Row(AbstractWidget widget, int offset) {
+    }
+
+    private record BindingRow(KeybindSetting setting, Button button) {
     }
 
     public ModuleSettingsScreen(Module module, Screen parent) {
@@ -60,35 +69,41 @@ public class ModuleSettingsScreen extends Screen {
 
     @Override
     protected void init() {
+        cancelBinding();
         setFocused(null);
         clearWidgets();
         rows.clear();
         footer.clear();
-        windowWidth = Math.min(460, width - 16);
-        windowHeight = Math.min(380, height - 16);
+        bindingRows.clear();
+        windowWidth = Math.min(520, width - 32);
+        int contentWidth = windowWidth - PADDING * 2;
+        description = font.split(UiKit.styled(Lang.moduleDescription(module)), contentWidth);
+        int columns = contentWidth >= 300 ? 2 : 1;
+        int bodyTopOffset = 42 + Math.min(2, description.size()) * UiKit.UI_LINE_HEIGHT + 10;
+        if (module instanceof Scaffold) {
+            bodyTopOffset += 14;
+        }
+        int maxWindowHeight = Math.min(390, height - 24);
+        windowHeight = Math.min(maxWindowHeight, bodyTopOffset + preferredContentHeight(columns) + 42);
         windowX = (width - windowWidth) / 2;
         windowY = (height - windowHeight) / 2;
-        int contentWidth = windowWidth - PADDING * 2;
-        description = font.split(Component.literal(Lang.moduleDescription(module)), contentWidth);
-        bodyTop = windowY + 35 + Math.min(2, description.size()) * font.lineHeight + 8;
-        if (module instanceof Scaffold) {
-            bodyTop += 14;
-        }
+        bodyTop = windowY + bodyTopOffset;
         bodyBottom = windowY + windowHeight - 42;
 
-        int columns = contentWidth >= 300 ? 2 : 1;
         int columnWidth = (contentWidth - (columns - 1) * GAP) / columns;
         int offset = 0;
         int column = 0;
         addRow(button(windowX + PADDING, bodyTop, columnWidth, stateLabel(), button -> {
             module.toggle();
-            button.setMessage(stateLabel());
-        }), offset);
+                button.setMessage(stateLabel());
+            }), offset);
         if (columns == 1) {
             offset += ROW_HEIGHT + GAP;
         }
         bindButton = button(windowX + PADDING + (columns - 1) * (columnWidth + GAP), bodyTop + offset,
                 columnWidth, Component.empty(), button -> {
+                    waitingForSetting = null;
+                    bindingError = null;
                     waitingForBind = !waitingForBind;
                     updateBindLabel();
                 });
@@ -120,6 +135,14 @@ public class ModuleSettingsScreen extends Screen {
                     mode.cycle();
                     init();
                 }), offset);
+            } else if (setting instanceof KeybindSetting keybind) {
+                Button binding = button(x, bodyTop + offset, columnWidth, Component.empty(), button -> {
+                    waitingForBind = false;
+                    waitingForSetting = waitingForSetting == keybind ? null : keybind;
+                    updateBindLabel();
+                });
+                bindingRows.add(new BindingRow(keybind, binding));
+                addRow(binding, offset);
             }
             column = (column + 1) % columns;
             if (column == 0) {
@@ -141,6 +164,32 @@ public class ModuleSettingsScreen extends Screen {
         }
         updateBindLabel();
         updateScroll();
+    }
+
+    private int preferredContentHeight(int columns) {
+        int stride = ROW_HEIGHT + GAP;
+        int offset = columns == 1 ? stride : 0;
+        int column = 0;
+        offset += stride;
+
+        for (Setting<?> setting : module.getSettings()) {
+            if (!setting.isVisible()) {
+                continue;
+            }
+            if (setting instanceof DoubleSetting) {
+                if (column != 0) {
+                    offset += stride;
+                    column = 0;
+                }
+                offset += stride;
+                continue;
+            }
+            column = (column + 1) % columns;
+            if (column == 0) {
+                offset += stride;
+            }
+        }
+        return offset + (column == 0 ? 0 : stride);
     }
 
     private Component stateLabel() {
@@ -191,20 +240,25 @@ public class ModuleSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xB00B0D13);
-        graphics.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, 0xFA151820);
-        GuiUtil.border(graphics, windowX, windowY, windowWidth, windowHeight, 0xFF343B49);
-        graphics.fill(windowX, windowY, windowX + 3, windowY + 27, accent());
-        graphics.drawString(font, Lang.moduleDisplayName(module), windowX + PADDING, windowY + 11, 0xFFF0F2F7);
-        int y = windowY + 35;
+        int backdropAlpha = Math.round(ThemeManager.get().getClickGuiBackdropAlpha() * 255);
+        graphics.fill(0, 0, width, height, backdropAlpha << 24);
+        graphics.fill(windowX, windowY, windowX + windowWidth, windowY + windowHeight, UiKit.BG_WINDOW);
+        GuiUtil.border(graphics, windowX, windowY, windowWidth, windowHeight, UiKit.BORDER);
+        graphics.fill(windowX, windowY, windowX + 4, windowY + 32, accent());
+        UiKit.drawText(graphics, Lang.moduleDisplayName(module), windowX + PADDING, windowY + 14, UiKit.TEXT);
+        graphics.fill(windowX + PADDING, windowY + 34, windowX + windowWidth - PADDING,
+                windowY + 35, 0x70443A50);
+        int y = windowY + 42;
         for (FormattedCharSequence line : description.stream().limit(2).toList()) {
-            graphics.drawString(font, line, windowX + PADDING, y, 0xFF9DA7B8);
-            y += font.lineHeight;
+            graphics.drawString(font, line, windowX + PADDING, y + UiKit.TEXT_Y_OFFSET, UiKit.TEXT_DIM);
+            y += UiKit.UI_LINE_HEIGHT;
         }
         if (module instanceof Scaffold scaffold) {
-            graphics.drawString(font, Lang.get("铺路状态：", "Scaffold: ") + scaffold.getStatus(),
+            UiKit.drawText(graphics, Lang.get("铺路状态：", "Scaffold: ") + scaffold.getStatus(),
                     windowX + PADDING, bodyTop - 14, accent());
         }
+        graphics.fill(windowX + PADDING, bodyTop - 7, windowX + windowWidth - PADDING,
+                bodyTop - 6, UiKit.BORDER);
         graphics.enableScissor(windowX + 1, bodyTop, windowX + windowWidth - 1, bodyBottom);
         for (Row row : rows) {
             if (row.widget.getY() + ROW_HEIGHT > bodyTop && row.widget.getY() < bodyBottom) {
@@ -220,15 +274,20 @@ public class ModuleSettingsScreen extends Screen {
             graphics.fill(windowX + windowWidth - 6, thumbY, windowX + windowWidth - 4, thumbY + thumb, accent());
         }
         super.render(graphics, mouseX, mouseY, delta);
+        if (bindingError != null) {
+            UiKit.drawCenteredText(graphics, bindingError, width / 2, windowY + windowHeight - 47, 0xFFFFB36B);
+        }
         if (waitingForBind) {
-            graphics.renderTooltip(font, Component.literal(Lang.get("按键或鼠标绑定；ESC / Delete 清除", "Press a key or mouse button; ESC / Delete clears")), mouseX, mouseY);
+            graphics.renderTooltip(font, UiKit.styled(Lang.get("按键或鼠标绑定；ESC / Delete 清除", "Press a key or mouse button; ESC / Delete clears")), mouseX, mouseY);
+        } else if (waitingForSetting != null) {
+            graphics.renderTooltip(font, UiKit.styled(Lang.get("按键盘按键绑定；ESC / Delete 清除", "Press a keyboard key; ESC / Delete clears")), mouseX, mouseY);
         }
     }
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (waitingForBind && button >= 0 && button <= GLFW.GLFW_MOUSE_BUTTON_LAST) {
-            module.setKey(MouseEvent.encode(button));
+            captureModuleBind(MouseEvent.encode(button));
             waitingForBind = false;
             updateBindLabel();
             return true;
@@ -257,9 +316,20 @@ public class ModuleSettingsScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (waitingForSetting != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE) {
+                waitingForSetting.set(KeybindSetting.NONE);
+                cancelBinding();
+            } else if (key != KeybindSetting.NONE && KeybindSetting.isValidKey(key)) {
+                waitingForSetting.set(key);
+                cancelBinding();
+            }
+            updateBindLabel();
+            return true;
+        }
         if (waitingForBind) {
             if (key != GLFW.GLFW_KEY_UNKNOWN) {
-                module.setKey(key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE ? -1 : key);
+                captureModuleBind(key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE ? -1 : key);
                 waitingForBind = false;
                 updateBindLabel();
             }
@@ -276,16 +346,41 @@ public class ModuleSettingsScreen extends Screen {
     private void updateBindLabel() {
         bindButton.setMessage(Component.literal(waitingForBind ? Lang.get("等待按键或鼠标…", "Press key or mouse…")
                 : Lang.get("绑定：", "Bind: ") + module.getKeyName()));
+        for (BindingRow row : bindingRows) {
+            row.button.setMessage(Component.literal(row.setting.getName() + ": "
+                    + (waitingForSetting == row.setting ? Lang.get("等待按键…", "Press a key…") : row.setting.getKeyName())));
+        }
+    }
+
+    private void captureModuleBind(int key) {
+        boolean rejected = key >= 0 && module.getKey() != key && MacroManager.get().isKeyBound(key);
+        module.setKey(key);
+        bindingError = rejected
+                ? Lang.get("该输入已绑定宏，模块按键未更改", "That input is assigned to a macro; module bind unchanged")
+                : null;
+    }
+
+    public boolean isCapturingBinding() {
+        return waitingForBind || waitingForSetting != null;
+    }
+
+    private void cancelBinding() {
+        waitingForBind = false;
+        waitingForSetting = null;
     }
 
     private static int accent() {
         return ThemeManager.get().accent();
     }
 
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) { }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void onClose() { if (minecraft != null) minecraft.setScreen(parent); }
-    @Override public void removed() { ConfigManager.save(); super.removed(); }
+    @Override public void onClose() { cancelBinding(); if (minecraft != null) minecraft.setScreen(parent); }
+    @Override public void removed() { cancelBinding(); ConfigManager.save(); super.removed(); }
 
     private Button button(int x, int y, int width, Component message, Button.OnPress action) {
         return new SettingsButton(x, y, width, message, action);
@@ -299,10 +394,51 @@ public class ModuleSettingsScreen extends Screen {
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             boolean hover = isHoveredOrFocused();
-            graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), hover ? 0xFF303B4E : 0xFF232936);
-            GuiUtil.border(graphics, getX(), getY(), getWidth(), getHeight(), hover ? accent() : 0xFF3A4454);
-            String text = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, getWidth() - 12));
-            graphics.drawCenteredString(font, text, getX() + getWidth() / 2, getY() + 7, 0xFFE4E9F2);
+            graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), hover ? UiKit.BG_PANEL_HOVER : UiKit.BG_PANEL);
+            GuiUtil.border(graphics, getX(), getY(), getWidth(), getHeight(),
+                    hover ? withAlpha(accent(), 210) : 0x88544760);
+            if (hover) {
+                graphics.fill(getX(), getY(), getX() + 2, getY() + getHeight(), accent());
+            }
+            String text = getMessage().getString();
+            int separator = text.indexOf('：');
+            int separatorLength = 1;
+            int asciiSeparator = text.indexOf(": ");
+            if (separator < 0 || asciiSeparator >= 0 && asciiSeparator < separator) {
+                separator = asciiSeparator;
+                separatorLength = 2;
+            }
+            int textY = getY() + (getHeight() - UiKit.UI_LINE_HEIGHT) / 2;
+            if (separator < 0) {
+                String label = UiKit.fitText(text, Math.max(1, getWidth() - 20));
+                UiKit.drawCenteredText(graphics, label, getX() + getWidth() / 2, textY, UiKit.TEXT);
+                return;
+            }
+
+            int labelX = getX() + 12;
+            String label = text.substring(0, separator).strip();
+            String value = text.substring(separator + separatorLength).strip();
+            boolean enabled = value.equals("开") || value.equalsIgnoreCase("ON");
+            boolean disabled = value.equals("关") || value.equalsIgnoreCase("OFF");
+            if (enabled || disabled) {
+                String status = UiKit.fitText(value, Math.max(1, getWidth() / 2 - 24));
+                int statusWidth = UiKit.textWidth(status) + 12;
+                int statusX = getX() + getWidth() - 12 - statusWidth;
+                int statusY = getY() + 4;
+                graphics.fill(statusX, statusY, statusX + statusWidth, statusY + getHeight() - 8,
+                        withAlpha(accent(), enabled ? 36 : 18));
+                GuiUtil.border(graphics, statusX, statusY, statusWidth, getHeight() - 8,
+                        enabled ? withAlpha(accent(), 180) : UiKit.BORDER);
+                UiKit.drawCenteredText(graphics, status, statusX + statusWidth / 2, textY,
+                        enabled ? accent() : UiKit.TEXT_DIM);
+                label = UiKit.fitText(label, Math.max(1, statusX - labelX - 10));
+            } else {
+                value = UiKit.fitText(value, Math.max(1, getWidth() / 2 - 24));
+                int valueX = getX() + getWidth() - 12 - UiKit.textWidth(value);
+                label = UiKit.fitText(label, Math.max(1, valueX - labelX - 10));
+                UiKit.drawText(graphics, value, valueX, textY, UiKit.TEXT);
+            }
+            UiKit.drawText(graphics, label, labelX, textY, UiKit.TEXT_DIM);
         }
     }
 
@@ -318,12 +454,19 @@ public class ModuleSettingsScreen extends Screen {
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             double range = setting.getMax() - setting.getMin();
             double progress = range <= 0 ? 0 : (setting.get() - setting.getMin()) / range;
-            graphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFF232936);
-            graphics.fill(getX(), getY() + height - 3, getX() + (int) (width * progress), getY() + height, accent());
-            GuiUtil.border(graphics, getX(), getY(), width, height, isHoveredOrFocused() ? accent() : 0xFF3A4454);
+            graphics.fill(getX(), getY(), getX() + width, getY() + height,
+                    isHoveredOrFocused() ? UiKit.BG_PANEL_HOVER : UiKit.BG_PANEL);
+            graphics.fill(getX(), getY() + height - 2, getX() + width, getY() + height - 1,
+                    0x55443A50);
+            graphics.fill(getX(), getY() + height - 2, getX() + (int) (width * progress), getY() + height, accent());
+            if (isHoveredOrFocused()) {
+                GuiUtil.border(graphics, getX(), getY(), width, height, accent());
+            }
             String value = BigDecimal.valueOf(setting.get()).stripTrailingZeros().toPlainString();
-            graphics.drawString(font, setting.getName(), getX() + 8, getY() + 7, 0xFFBBC5D6);
-            graphics.drawString(font, value, getX() + width - font.width(value) - 8, getY() + 7, 0xFFFFFFFF);
+            UiKit.drawText(graphics, setting.getName(), getX() + 9,
+                    getY() + (height - UiKit.UI_LINE_HEIGHT) / 2 - 1, UiKit.TEXT_DIM);
+            UiKit.drawText(graphics, value, getX() + width - UiKit.textWidth(value) - 9,
+                    getY() + (height - UiKit.UI_LINE_HEIGHT) / 2 - 1, UiKit.TEXT);
         }
 
         @Override public void onClick(double x, double y) { apply(x); }

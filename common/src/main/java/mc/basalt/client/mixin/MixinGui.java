@@ -1,6 +1,7 @@
 package mc.basalt.client.mixin;
 
 import mc.basalt.client.ui.hud.HudManager;
+import mc.basalt.client.system.modules.ai.AIControl;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.DeltaTracker;
@@ -14,5 +15,6 @@ public class MixinGui {
     @Inject(method = "render", at = @At("TAIL"))
     private void onRender(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
         HudManager.get().render(context, tickCounter.getGameTimeDeltaPartialTick(true));
+        AIControl.renderOverlay(context);
     }
 }

@@ -4,6 +4,7 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
+import mc.basalt.client.system.config.FriendManager;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import net.minecraft.util.Mth;
@@ -18,6 +19,7 @@ public class AimAssist extends Module {
     private final DoubleSetting fov = new DoubleSetting("视野角度", 60.0, 10.0, 180.0, 5.0);
     private final DoubleSetting speed = new DoubleSetting("平滑速度", 8.0, 1.0, 20.0, 0.5);
     private final BooleanSetting players = new BooleanSetting("瞄准玩家", true);
+    private final BooleanSetting ignoreFriends = new BooleanSetting("忽略好友", true);
     private final BooleanSetting mobs = new BooleanSetting("瞄准怪物", true);
     private final BooleanSetting onlyWhenAttack = new BooleanSetting("仅按攻击键时", true);
 
@@ -27,6 +29,7 @@ public class AimAssist extends Module {
         addSetting(fov);
         addSetting(speed);
         addSetting(players);
+        addSetting(ignoreFriends);
         addSetting(mobs);
         addSetting(onlyWhenAttack);
     }
@@ -67,6 +70,7 @@ public class AimAssist extends Module {
 
             if (entity instanceof Player) {
                 if (!players.get()) continue;
+                if (ignoreFriends.get() && FriendManager.get().isFriend((Player) entity)) continue;
             } else if (entity instanceof Enemy) {
                 if (!mobs.get()) continue;
             } else {

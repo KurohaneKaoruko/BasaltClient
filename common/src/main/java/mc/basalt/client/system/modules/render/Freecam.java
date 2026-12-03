@@ -5,33 +5,62 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
+import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.system.settings.ModeSetting;
+import mc.basalt.client.utils.FreecamMovement;
 import net.minecraft.client.player.Input;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+import java.lang.reflect.Method;
 
 public class Freecam extends Module {
     private final DoubleSetting speed = new DoubleSetting("速度", 1.0, 0.1, 5.0, 0.1);
+    private final ModeSetting controls = new ModeSetting("移动按键", "自动兼容", "自动兼容", "原版按键", "独立按键");
+    private final ModeSetting movement = new ModeSetting("移动方向", "水平移动", "水平移动", "视线方向");
+    private final BooleanSetting freezeBody = new BooleanSetting("冻结身体", true);
 
-    /** 保存被替换的玩家输入，关闭时恢复。 */
-    private Input originalInput;
+    private LocalPlayer frozenPlayer;
+    private Input savedInput;
+    private Input freezeInput;
+    private Vec3 frozenPosition;
+    private boolean savedNoGravity;
+    private LocalPlayer cameraPlayer;
+    private Object cameraLevel;
+    private boolean baritoneMining;
+
+    private static volatile boolean baritoneProbeResolved;
+    private static Method baritoneProvider;
+    private static Method primaryBaritone;
+    private static Method mineProcess;
+    private static Method mineActive;
 
     public Freecam() {
-        super("Freecam", "自由视角", "相机脱离身体自由移动，身体停在原地。", Category.Render);
+        super("Freecam", "自由视角", "相机脱离身体自由移动。", Category.Render);
         addSetting(speed);
+        addSetting(controls);
+        addSetting(movement);
+        addSetting(freezeBody);
     }
 
     @Override
     public void onEnable() {
         super.onEnable();
-        if (mc.player != null) {
-            initializeCamera();
-        }
+        baritoneMining = false;
+        if (mc.player != null && mc.level != null) initializeCamera();
     }
 
     private void initializeCamera() {
+        cameraPlayer = mc.player;
+        cameraLevel = mc.level;
         BasaltClient.FREECAM_X = mc.player.getX();
         BasaltClient.FREECAM_Y = mc.player.getEyeY();
         BasaltClient.FREECAM_Z = mc.player.getZ();
+        BasaltClient.FREECAM_PREVIOUS_X = BasaltClient.FREECAM_X;
+        BasaltClient.FREECAM_PREVIOUS_Y = BasaltClient.FREECAM_Y;
+        BasaltClient.FREECAM_PREVIOUS_Z = BasaltClient.FREECAM_Z;
         BasaltClient.FREECAM_YAW = mc.player.getYRot();
         BasaltClient.FREECAM_PITCH = mc.player.getXRot();
         BasaltClient.FREECAM_ENABLED = true;
@@ -39,68 +68,167 @@ public class Freecam extends Module {
 
     @Override
     public void onDisable() {
+        resetRuntimeState();
         super.onDisable();
-        BasaltClient.FREECAM_ENABLED = false;
-        if (mc.player != null && originalInput != null) {
-            mc.player.input = originalInput;
-        }
-        originalInput = null;
     }
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null) {
+            resetRuntimeState();
             return;
         }
-        if (!BasaltClient.FREECAM_ENABLED) {
-            // 延迟初始化（例如从配置加载时世界尚未就绪）
-            initializeCamera();
+        try {
+            if (!BasaltClient.FREECAM_ENABLED || cameraPlayer != mc.player || cameraLevel != mc.level) {
+                releaseBody();
+                initializeCamera();
+            } else {
+                BasaltClient.FREECAM_PREVIOUS_X = BasaltClient.FREECAM_X;
+                BasaltClient.FREECAM_PREVIOUS_Y = BasaltClient.FREECAM_Y;
+                BasaltClient.FREECAM_PREVIOUS_Z = BasaltClient.FREECAM_Z;
+            }
+
+            baritoneMining = isBaritoneMining();
+            if (freezeBody.get() && !baritoneMining) {
+                freezeBody(mc.player);
+            } else {
+                releaseBody();
+            }
+
+            boolean dedicatedKeys = controls.get().equals("独立按键")
+                    || controls.get().equals("自动兼容") && baritoneMining;
+            double forward = 0;
+            double strafe = 0;
+            double vertical = 0;
+            if (dedicatedKeys) {
+                if (BasaltClient.FREECAM_FORWARD_KEY.isDown()) forward++;
+                if (BasaltClient.FREECAM_BACK_KEY.isDown()) forward--;
+                if (BasaltClient.FREECAM_LEFT_KEY.isDown()) strafe--;
+                if (BasaltClient.FREECAM_RIGHT_KEY.isDown()) strafe++;
+                if (BasaltClient.FREECAM_UP_KEY.isDown()) vertical++;
+                if (BasaltClient.FREECAM_DOWN_KEY.isDown()) vertical--;
+            } else {
+                if (mc.options.keyUp.isDown()) forward++;
+                if (mc.options.keyDown.isDown()) forward--;
+                if (mc.options.keyLeft.isDown()) strafe--;
+                if (mc.options.keyRight.isDown()) strafe++;
+                if (mc.options.keyJump.isDown()) vertical++;
+                if (mc.options.keyShift.isDown()) vertical--;
+            }
+
+            Vec3 offset = FreecamMovement.offset(forward, strafe, vertical,
+                    BasaltClient.FREECAM_YAW, BasaltClient.FREECAM_PITCH,
+                    movement.get().equals("视线方向"), speed.get());
+            BasaltClient.FREECAM_X += offset.x;
+            BasaltClient.FREECAM_Y += offset.y;
+            BasaltClient.FREECAM_Z += offset.z;
+        } catch (RuntimeException | Error failure) {
+            resetRuntimeState();
+            throw failure;
         }
+    }
 
-        // 冻结玩家输入，让身体停在原地
-        if (mc.player.input != null && originalInput == null) {
-            originalInput = mc.player.input;
+    @EventHandler
+    public void onTickPost(TickEvent.Post event) {
+        if (frozenPlayer == null) return;
+        try {
+            baritoneMining = isBaritoneMining();
+            if (!isEnabled() || mc.player != frozenPlayer || mc.level == null || mc.level != cameraLevel
+                    || !freezeBody.get() || baritoneMining) {
+                releaseBody();
+                return;
+            }
+            frozenPlayer.setPos(frozenPosition);
+            frozenPlayer.setDeltaMovement(0, 0, 0);
+        } catch (RuntimeException | Error failure) {
+            resetRuntimeState();
+            throw failure;
         }
-        if (originalInput != null) {
-            mc.player.input = new Input();
+    }
+
+    private void resetRuntimeState() {
+        releaseBody();
+        BasaltClient.FREECAM_ENABLED = false;
+        cameraPlayer = null;
+        cameraLevel = null;
+        baritoneMining = false;
+    }
+
+    private void freezeBody(LocalPlayer player) {
+        if (frozenPlayer != player) {
+            releaseBody();
+            frozenPlayer = player;
+            savedInput = player.input;
+            freezeInput = new Input();
+            frozenPosition = player.position();
+            savedNoGravity = player.isNoGravity();
+        } else if (player.input != freezeInput) {
+            // Keep another module's latest input instance so disabling Freecam returns control cleanly.
+            if (player.input != null) savedInput = player.input;
         }
-        mc.player.setDeltaMovement(0, 0, 0);
+        player.input = freezeInput;
+        player.setNoGravity(true);
+        player.setDeltaMovement(0, 0, 0);
+    }
 
-        // 相机旋转跟随鼠标（鼠标仍作用于玩家视角）
-        BasaltClient.FREECAM_YAW = mc.player.getYRot();
-        BasaltClient.FREECAM_PITCH = mc.player.getXRot();
-
-        float forward = 0;
-        float strafe = 0;
-        float vertical = 0;
-
-        if (mc.options.keyUp.isDown())
-            forward++;
-        if (mc.options.keyDown.isDown())
-            forward--;
-        if (mc.options.keyLeft.isDown())
-            strafe++;
-        if (mc.options.keyRight.isDown())
-            strafe--;
-        if (mc.options.keyJump.isDown())
-            vertical++;
-        if (mc.options.keyShift.isDown())
-            vertical--;
-
-        if (forward == 0 && strafe == 0 && vertical == 0) {
-            return;
+    private void releaseBody() {
+        if (frozenPlayer != null && frozenPlayer.input == freezeInput) {
+            frozenPlayer.input = savedInput;
         }
+        if (frozenPlayer != null) {
+            frozenPlayer.setNoGravity(savedNoGravity);
+        }
+        frozenPlayer = null;
+        savedInput = null;
+        freezeInput = null;
+        frozenPosition = null;
+        savedNoGravity = false;
+    }
 
-        double s = speed.get();
-        float yawRad = BasaltClient.FREECAM_YAW * ((float) Math.PI / 180F);
-        float sin = Mth.sin(yawRad);
-        float cos = Mth.cos(yawRad);
+    /** MouseHandler normally turns the player; freecam turns only its detached camera. */
+    public static boolean turnCamera(double yawDelta, double pitchDelta) {
+        if (!BasaltClient.FREECAM_ENABLED) return false;
+        // MouseHandler has already applied sensitivity and inverted-mouse handling.
+        BasaltClient.FREECAM_YAW += (float) yawDelta;
+        BasaltClient.FREECAM_PITCH = Mth.clamp(
+                BasaltClient.FREECAM_PITCH + (float) pitchDelta, -90.0f, 90.0f);
+        return true;
+    }
 
-        double mx = (strafe * cos - forward * sin) * s;
-        double mz = (forward * cos + strafe * sin) * s;
+    private static boolean isBaritoneMining() {
+        resolveBaritoneMethods();
+        if (baritoneProvider == null) return false;
+        try {
+            Object provider = baritoneProvider.invoke(null);
+            Object baritone = primaryBaritone.invoke(provider);
+            Object process = mineProcess.invoke(baritone);
+            return Boolean.TRUE.equals(mineActive.invoke(process));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            return false;
+        }
+    }
 
-        BasaltClient.FREECAM_X += mx;
-        BasaltClient.FREECAM_Z += mz;
-        BasaltClient.FREECAM_Y += vertical * s;
+    private static void resolveBaritoneMethods() {
+        if (baritoneProbeResolved) return;
+        synchronized (Freecam.class) {
+            if (baritoneProbeResolved) return;
+            try {
+                ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+                Class<?> api;
+                try {
+                    api = Class.forName("baritone.api.BaritoneAPI", false, contextLoader);
+                } catch (ClassNotFoundException missingFromContext) {
+                    api = Class.forName("baritone.api.BaritoneAPI", false, Freecam.class.getClassLoader());
+                }
+                baritoneProvider = api.getMethod("getProvider");
+                primaryBaritone = baritoneProvider.getReturnType().getMethod("getPrimaryBaritone");
+                mineProcess = primaryBaritone.getReturnType().getMethod("getMineProcess");
+                mineActive = mineProcess.getReturnType().getMethod("isActive");
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+                baritoneProvider = null;
+            } finally {
+                baritoneProbeResolved = true;
+            }
+        }
     }
 }

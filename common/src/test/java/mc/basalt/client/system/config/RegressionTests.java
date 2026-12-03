@@ -15,14 +15,21 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.system.settings.KeybindSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.ui.hud.HudElement;
+import mc.basalt.client.ui.hud.HudManager;
+import mc.basalt.client.ui.hud.elements.InfoElement;
 import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.ui.widget.ClickGuiLayout;
 import mc.basalt.client.utils.ScaffoldPlacement;
 import mc.basalt.client.utils.HotbarSelection;
 import mc.basalt.client.utils.InventoryActions;
+import mc.basalt.client.utils.FreecamMovement;
 import mc.basalt.client.system.modules.player.AutoMine;
+import mc.basalt.client.system.modules.render.Freecam;
+import mc.basalt.client.system.modules.render.FluidVisionPolicy;
+import mc.basalt.client.system.modules.world.AutoFishPolicy;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -55,6 +62,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -73,12 +81,23 @@ public final class RegressionTests {
         hud();
         layout();
         scaffold();
+        UtilityModulePolicyTests.main(args);
         hotbarSelection();
         inventorySelection();
+        freecamMovement();
+        fluidVision();
+        autoFishHandSelection();
+        mc.basalt.client.system.modules.player.AutoRespawnTests.main(args);
+        mc.basalt.client.system.modules.player.AutoMendPolicyTests.main(args);
+        mc.basalt.client.system.modules.movement.ReverseStepPolicyTests.main(args);
+        mc.basalt.client.system.modules.render.HoleESPPolicyTests.main(args);
+        mc.basalt.client.system.modules.ai.AIControlPolicyTests.main(args);
+        mc.basalt.client.system.modules.ai.AIControlServerTests.main(args);
         Path directory = Files.createTempDirectory("basalt-regression-");
         try {
             files(directory);
             modulesAndPresets(directory);
+            FeatureFoundationTests.main(args);
         } finally {
             try (var files = Files.walk(directory)) {
                 for (Path path : files.sorted(Comparator.reverseOrder()).toList()) {
@@ -132,6 +151,43 @@ public final class RegressionTests {
         mode.cycle();
         check(mode.get().equals("two"), "Mode cycling remains synchronized after resetting");
         expect(IllegalArgumentException.class, () -> new ModeSetting("empty", "one"));
+
+        AtomicInteger keyChanges = new AtomicInteger();
+        AtomicInteger keyObserved = new AtomicInteger();
+        KeybindSetting keybind = new KeybindSetting("shortcut", GLFW.GLFW_KEY_F7, null, value -> keyChanges.incrementAndGet());
+        keybind.onChange(keyObserved::incrementAndGet);
+        keybind.set(GLFW.GLFW_KEY_F7);
+        check(keybind.get() == GLFW.GLFW_KEY_F7 && keyChanges.get() == 0 && keyObserved.get() == 0,
+                "Key bindings start at their default and ignore unchanged values");
+        keybind.set(GLFW.GLFW_KEY_F9);
+        keybind.set(KeybindSetting.NONE);
+        keybind.set(KeybindSetting.NONE);
+        check(keybind.getKeyName().equals("NONE") && keyChanges.get() == 2 && keyObserved.get() == 2,
+                "Key bindings can be cleared and notify both observers only on actual changes");
+        keybind.reset();
+        keybind.reset();
+        check(keybind.get() == GLFW.GLFW_KEY_F7 && keyChanges.get() == 3 && keyObserved.get() == 3,
+                "Key binding reset restores the validated default exactly once");
+        expect(IllegalArgumentException.class, () -> keybind.set(null));
+        for (int invalid : List.of(-100, -2, 0, 33, 40, 58, 60, 64, 94, 160, 163, 255, 270, 285, 315, 337, 349, Integer.MAX_VALUE)) {
+            expect(IllegalArgumentException.class, () -> keybind.set(invalid));
+            expect(IllegalArgumentException.class, () -> new KeybindSetting("invalid", invalid));
+        }
+        check(keybind.get() == GLFW.GLFW_KEY_F7 && keyChanges.get() == 3 && keyObserved.get() == 3,
+                "Null, mouse codes and holes in the GLFW keyboard range preserve values and observers");
+        for (int valid : List.of(GLFW.GLFW_KEY_SPACE, GLFW.GLFW_KEY_APOSTROPHE, GLFW.GLFW_KEY_COMMA,
+                GLFW.GLFW_KEY_9, GLFW.GLFW_KEY_SEMICOLON, GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_A,
+                GLFW.GLFW_KEY_RIGHT_BRACKET, GLFW.GLFW_KEY_GRAVE_ACCENT, GLFW.GLFW_KEY_WORLD_1,
+                GLFW.GLFW_KEY_WORLD_2, GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_KEY_END, GLFW.GLFW_KEY_CAPS_LOCK,
+                GLFW.GLFW_KEY_PAUSE, GLFW.GLFW_KEY_F1, GLFW.GLFW_KEY_F25, GLFW.GLFW_KEY_KP_0,
+                GLFW.GLFW_KEY_KP_EQUAL, GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_MENU)) {
+            keybind.set(valid);
+            check(keybind.get() == valid, "Accept legal GLFW keyboard range endpoint: " + valid);
+        }
+        KeybindSetting unbound = new KeybindSetting("unbound", KeybindSetting.NONE);
+        unbound.set(GLFW.GLFW_KEY_F8);
+        unbound.reset();
+        check(unbound.get() == KeybindSetting.NONE, "NONE is also a valid reset default");
     }
 
     private static void theme() throws Exception {
@@ -142,6 +198,13 @@ public final class RegressionTests {
         theme.setListMode(999);
         check(theme.getListMode() == ThemeManager.LIST_RAINBOW, "Theme list mode stays in range");
         theme.setListMode(ThemeManager.LIST_ACCENT);
+        theme.setClickGuiBackdropAlpha(1.0f);
+        theme.setClickGuiPanelAlpha(0.0f);
+        check(theme.getClickGuiBackdropAlpha() == 0.8f && theme.getClickGuiPanelAlpha() == 0.2f,
+                "ClickGUI opacity preferences stay within their supported range");
+        expect(IllegalArgumentException.class, () -> theme.setClickGuiBackdropAlpha(Float.NaN));
+        theme.setClickGuiBackdropAlpha(0.39f);
+        theme.setClickGuiPanelAlpha(0.66f);
     }
 
     private static void events() throws Exception {
@@ -275,29 +338,135 @@ public final class RegressionTests {
         check(InventoryActions.bestArmorSlot(slots, EquipmentSlot.BODY) == -1, "Body armor is outside player armor slots");
     }
 
+    private static void freecamMovement() {
+        var forward = FreecamMovement.offset(1, 0, 0, 0, 0, false, 2);
+        check(Math.abs(forward.x) < 1.0e-9 && Math.abs(forward.z - 2) < 1.0e-9,
+                "Freecam forward follows yaw without moving the player");
+        var left = FreecamMovement.offset(0, -1, 0, 0, 0, false, 1);
+        check(left.x < 0 && Math.abs(left.z) < 1.0e-9, "Freecam left and right strafing use intuitive directions");
+        var diagonal = FreecamMovement.offset(1, 1, 0, 0, 0, false, 3);
+        check(Math.abs(diagonal.length() - 3) < 1.0e-9, "Freecam diagonal movement is normalized to configured speed");
+        var horizontal = FreecamMovement.offset(1, 0, 0, 0, 60, false, 1);
+        check(Math.abs(horizontal.y) < 1.0e-9 && Math.abs(horizontal.z - 1) < 1.0e-9,
+                "Horizontal freecam movement ignores camera pitch");
+        var lookingDown = FreecamMovement.offset(1, 0, 0, 0, 60, true, 1);
+        check(lookingDown.y < 0 && lookingDown.z > 0, "View-direction movement follows camera pitch");
+        check(FreecamMovement.interpolate(2, 6, 0.25f) == 3,
+                "Freecam render position interpolates between game ticks");
+
+        boolean wasEnabled = BasaltClient.FREECAM_ENABLED;
+        float oldYaw = BasaltClient.FREECAM_YAW;
+        float oldPitch = BasaltClient.FREECAM_PITCH;
+        try {
+            BasaltClient.FREECAM_ENABLED = false;
+            check(!Freecam.turnCamera(10, 10), "Mouse input stays with the player while freecam is disabled");
+
+            BasaltClient.FREECAM_ENABLED = true;
+            BasaltClient.FREECAM_YAW = 170;
+            BasaltClient.FREECAM_PITCH = 80;
+            check(Freecam.turnCamera(5, 20) && BasaltClient.FREECAM_YAW == 175
+                            && BasaltClient.FREECAM_PITCH == 90,
+                    "Freecam uses MouseHandler's scaled deltas and clamps pitch");
+            Freecam.turnCamera(0, -200);
+            check(BasaltClient.FREECAM_PITCH == -90, "Freecam pitch is clamped at the lower limit");
+        } finally {
+            BasaltClient.FREECAM_ENABLED = wasEnabled;
+            BasaltClient.FREECAM_YAW = oldYaw;
+            BasaltClient.FREECAM_PITCH = oldPitch;
+        }
+    }
+
+    private static void fluidVision() {
+        check(FluidVisionPolicy.shouldClearView(true, true, false),
+                "Fluid vision clears fog in fluids");
+        check(FluidVisionPolicy.shouldClearView(true, false, true),
+                "Fluid vision clears view inside non-solid blocks");
+        check(!FluidVisionPolicy.shouldClearView(false, true, true),
+                "Fluid vision stays disabled when its module is off");
+        check(!FluidVisionPolicy.shouldClearView(true, false, false),
+                "Fluid vision does not alter clear-air rendering");
+    }
+
+    private static void autoFishHandSelection() {
+        check(AutoFishPolicy.preferredHand(true, false) == net.minecraft.world.InteractionHand.MAIN_HAND,
+                "AutoFish uses a fishing rod in the main hand");
+        check(AutoFishPolicy.preferredHand(false, true) == net.minecraft.world.InteractionHand.OFF_HAND,
+                "AutoFish uses an offhand fishing rod when the main hand has none");
+        check(AutoFishPolicy.preferredHand(true, true) == net.minecraft.world.InteractionHand.MAIN_HAND,
+                "AutoFish prefers the main-hand rod when both hands have one");
+        check(AutoFishPolicy.preferredHand(false, false) == null,
+                "AutoFish does not select a hand when no rod is available");
+    }
+
     private static void layout() {
-        List<Integer> sizes = List.of(8, 12, 0, -1, 6, 20);
         for (int width : List.of(120, 270, 320, 480, 640, 960, 1920)) {
-            ClickGuiLayout.Layout layout = ClickGuiLayout.compute(width, sizes);
-            check(layout.panels().size() == sizes.size(), "Every category remains accessible at width " + width);
-            check(layout.panels().stream().allMatch(panel -> panel.x() >= 0 && panel.x() + panel.width() <= width),
-                    "Category cards fit the viewport at width " + width);
-            check(layout.height() == layout.panels().stream().mapToInt(panel -> panel.y() + panel.height()).max().orElse(0),
-                    "Scroll extent includes the last module at width " + width);
+            int height = Math.max(200, width * 9 / 16);
+            ClickGuiLayout.Frame frame = ClickGuiLayout.frame(width, height);
+            check(frame.searchX() >= 0
+                            && frame.filterX() + frame.filterWidth() <= width
+                            && frame.navX() >= 0 && frame.navX() + frame.navWidth() <= width
+                            && frame.contentBottom() > frame.contentTop()
+                            && frame.contentBottom() <= height,
+                    "ClickGUI controls and pane viewport stay inside the screen at width " + width);
+
+            List<Integer> paneItemCounts = Collections.nCopies(6, 17);
+            List<Boolean> collapsedPanes = Collections.nCopies(6, false);
+            ClickGuiLayout.Panes paneLayout = ClickGuiLayout.panes(frame, paneItemCounts,
+                    collapsedPanes, 0);
+            check(paneLayout.panes().size() == 6 && paneLayout.paneWidth() > 0,
+                    "Horizontal category layout includes every pane at width " + width);
             boolean overlap = false;
-            for (int i = 0; i < layout.panels().size(); i++) {
-                ClickGuiLayout.Panel a = layout.panels().get(i);
-                for (ClickGuiLayout.Panel b : layout.panels().subList(i + 1, layout.panels().size())) {
-                    overlap |= a.x() < b.x() + b.width() && a.x() + a.width() > b.x()
-                            && a.y() < b.y() + b.height() && a.y() + a.height() > b.y();
+            for (int i = 0; i < paneLayout.panes().size(); i++) {
+                ClickGuiLayout.Pane a = paneLayout.panes().get(i);
+                check(a.y() == frame.contentTop() && a.height() <= frame.contentBottom() - frame.contentTop(),
+                        "Category panes stay inside the content viewport at width " + width);
+                for (ClickGuiLayout.Pane b : paneLayout.panes().subList(i + 1, paneLayout.panes().size())) {
+                    overlap |= a.x() < b.x() + b.width() && a.x() + a.width() > b.x();
                 }
             }
-            check(!overlap, "Category cards never overlap at width " + width);
+            check(!overlap, "Horizontal category panes never overlap at width " + width);
+            check((width >= 620) == (frame.navY() == frame.searchY()),
+                    "Navigation and search share a row when the screen has room at width " + width);
+            check(paneLayout.maxHorizontalScroll() == Math.max(0,
+                            6 * (paneLayout.paneWidth() + ClickGuiLayout.PANE_GAP)
+                                    - ClickGuiLayout.PANE_GAP - Math.max(1, width - 20)),
+                    "Horizontal scroll exposes every category pane at width " + width);
+
+            ClickGuiLayout.Pane firstPane = paneLayout.panes().get(0);
+            List<ClickGuiLayout.Row> rows = ClickGuiLayout.rows(firstPane, 17, 0);
+            check(rows.size() == 17 && rows.stream().allMatch(row -> row.width() == firstPane.width() - 6
+                            && row.height() >= 20),
+                    "Readable module rows retain their pane width at width " + width);
+            check(ClickGuiLayout.maxVerticalScroll(firstPane.height(), 17)
+                            == Math.max(0, ClickGuiLayout.PANE_HEADER_HEIGHT + 17 * ClickGuiLayout.ROW_HEIGHT
+                                    - firstPane.height()),
+                    "Pane scroll range exposes every module row at width " + width);
+            check(ClickGuiLayout.rowAt(frame, firstPane, 17, 0,
+                            firstPane.x() + 8, firstPane.y() + ClickGuiLayout.PANE_HEADER_HEIGHT + 2) == 0
+                            && ClickGuiLayout.rowAt(frame, firstPane, 17, 0,
+                                    firstPane.x() + 8, firstPane.y() + 2) == -1,
+                    "Compact module hit targets stay within their visible rows at width " + width);
+            ClickGuiLayout.Scrollbar scrollbar = ClickGuiLayout.horizontalScrollbar(frame, paneLayout,
+                    paneLayout.maxHorizontalScroll());
+            if (paneLayout.maxHorizontalScroll() > 0) {
+                check(scrollbar.thumbX() + scrollbar.thumbWidth() <= scrollbar.x() + scrollbar.width()
+                                && scrollbar.scrollAt(scrollbar.x() + scrollbar.width())
+                                        == paneLayout.maxHorizontalScroll(),
+                        "Horizontal scrollbar reaches the last category at width " + width);
+            }
         }
-        ClickGuiLayout.Layout collapsed = ClickGuiLayout.compute(320, List.of(-1, 0));
-        check(collapsed.panels().get(0).height() == ClickGuiLayout.HEADER, "Collapsed categories have no invisible module rows");
-        check(collapsed.panels().get(1).height() > ClickGuiLayout.HEADER, "Empty categories leave room for their search message");
-        check(ClickGuiLayout.compute(320, List.of()).height() == 0, "An empty layout does not create a scroll area");
+        ClickGuiLayout.Panes empty = ClickGuiLayout.panes(ClickGuiLayout.frame(640, 360),
+                List.of(), List.of(), 0);
+        check(empty.panes().isEmpty() && empty.maxHorizontalScroll() == 0
+                        && ClickGuiLayout.maxVerticalScroll(300, 0) == 0,
+                "An empty category layout shows no phantom panes or scroll range");
+        ClickGuiLayout.Frame compactFrame = ClickGuiLayout.frame(1280, 720);
+        ClickGuiLayout.Panes compact = ClickGuiLayout.panes(compactFrame,
+                List.of(11, 13, 11, 10, 11, 3), List.of(true, false, false, false, false, false), 0);
+        check(compact.panes().get(0).height() == ClickGuiLayout.PANE_HEADER_HEIGHT
+                        && compact.panes().get(5).height() == ClickGuiLayout.PANE_HEADER_HEIGHT
+                                + 3 * ClickGuiLayout.ROW_HEIGHT,
+                "Collapsed and short categories shrink to fit their content");
     }
 
     private static void hotbarSelection() {
@@ -425,6 +594,14 @@ public final class RegressionTests {
         Platform previousPlatform = BasaltClient.PLATFORM;
         List<Module> registry = Modules.get().getAll();
         List<Module> previousModules = new ArrayList<>(registry);
+        HudManager hud = HudManager.get();
+        InfoElement info = (InfoElement) hud.getByName("Info");
+        boolean addedInfo = info == null;
+        if (addedInfo) {
+            info = new InfoElement();
+            hud.getElements().add(info);
+        }
+        InfoElement infoElement = info;
         TestModule first = new TestModule("First");
         TestModule second = new TestModule("Second");
         registry.clear();
@@ -488,11 +665,22 @@ public final class RegressionTests {
 
             Path config = directory.resolve("basalt/config.json");
             JsonFileStore.write(config, object("{\"modules\":{\"First\":{\"enabled\":false,\"settings\":{\"number\":2}}},"
-                    + "\"theme\":{\"rainbowSpeed\":\"invalid\",\"rainbow\":true,\"language\":\"en\"}}"));
+                    + "\"theme\":{\"rainbowSpeed\":\"invalid\",\"rainbow\":true,\"language\":\"en\","
+                    + "\"onlyEnabledModules\":true,\"moduleTooltips\":false,\"categoryCounts\":false,"
+                    + "\"clickGuiBackdropAlpha\":0.5,\"clickGuiPanelAlpha\":0.8},"
+                    + "\"hud\":{\"visible\":false,\"notifications\":false,"
+                    + "\"Info\":{\"enabled\":true,\"coordinates\":false,\"fps\":true}}}"));
             ConfigManager.load(config);
             check(!first.isEnabled() && first.number.get() == 2, "Configuration restores module state and parameters");
             check(ThemeManager.get().isRainbow() && ThemeManager.get().getLanguage().equals("en"),
                     "An invalid theme field does not prevent other fields from loading");
+            check(ThemeManager.get().isOnlyEnabledModules() && !ThemeManager.get().isModuleTooltipsEnabled()
+                            && !ThemeManager.get().isCategoryCountsEnabled()
+                            && ThemeManager.get().getClickGuiBackdropAlpha() == 0.5f
+                            && ThemeManager.get().getClickGuiPanelAlpha() == 0.8f
+                            && !HudManager.get().isVisible() && !HudManager.get().isNotificationsVisible()
+                            && !infoElement.isCoordinatesVisible() && infoElement.isFpsVisible(),
+                    "Configuration restores the expanded interface and HUD preferences");
             check(!Module.batchApplying, "Configuration loading restores the batch flag");
             String damaged = "{\"modules\":";
             Files.writeString(config, damaged, StandardCharsets.UTF_8);
@@ -513,6 +701,18 @@ public final class RegressionTests {
             PresetManager.invalidateActive();
             ThemeManager.get().setRainbow(false);
             ThemeManager.get().setLanguage("zh");
+            ThemeManager.get().setOnlyEnabledModules(false);
+            ThemeManager.get().setModuleTooltipsEnabled(true);
+            ThemeManager.get().setCategoryCountsEnabled(true);
+            ThemeManager.get().setClickGuiBackdropAlpha(0.39f);
+            ThemeManager.get().setClickGuiPanelAlpha(0.66f);
+            HudManager.get().setVisible(true);
+            HudManager.get().setNotificationsVisible(true);
+            infoElement.setCoordinatesVisible(true);
+            infoElement.setFpsVisible(true);
+            if (addedInfo) {
+                HudManager.get().getElements().remove(infoElement);
+            }
         }
     }
 

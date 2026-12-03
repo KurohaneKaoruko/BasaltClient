@@ -5,10 +5,12 @@ import mc.basalt.client.event.EventBus;
 import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.gui.BasaltClickGUI;
-import mc.basalt.client.gui.HudEditorScreen;
 import mc.basalt.client.platform.Platform;
 import mc.basalt.client.system.commands.CommandManager;
 import mc.basalt.client.system.config.ConfigManager;
+import mc.basalt.client.system.config.FriendManager;
+import mc.basalt.client.system.config.MacroManager;
+import mc.basalt.client.system.config.WaypointManager;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.ui.hud.HudManager;
 import net.minecraft.client.KeyMapping;
@@ -41,9 +43,15 @@ public final class BasaltClient {
     public static double REACH_VALUE = -1.0; // -1 = 未启用
     public static double FREECAM_X, FREECAM_Y, FREECAM_Z;
     public static float FREECAM_YAW, FREECAM_PITCH;
+    public static double FREECAM_PREVIOUS_X, FREECAM_PREVIOUS_Y, FREECAM_PREVIOUS_Z;
 
     public static KeyMapping CLICK_GUI_KEY;
-    public static KeyMapping HUD_EDITOR_KEY;
+    public static KeyMapping FREECAM_FORWARD_KEY;
+    public static KeyMapping FREECAM_BACK_KEY;
+    public static KeyMapping FREECAM_LEFT_KEY;
+    public static KeyMapping FREECAM_RIGHT_KEY;
+    public static KeyMapping FREECAM_UP_KEY;
+    public static KeyMapping FREECAM_DOWN_KEY;
 
     private CommandManager commandManager;
     private int autosaveTimer;
@@ -66,19 +74,34 @@ public final class BasaltClient {
         INSTANCE.commandManager = CommandManager.get();
         HudManager.get().init();
         ConfigManager.load();
+        FriendManager.get().load();
+        MacroManager.get().load();
+        WaypointManager.get().load();
 
         CLICK_GUI_KEY = new KeyMapping(
                 "key.basalt.clickgui",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
                 "category.basalt.client");
-        HUD_EDITOR_KEY = new KeyMapping(
-                "key.basalt.hudeditor",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_H,
-                "category.basalt.client");
+        FREECAM_FORWARD_KEY = new KeyMapping("key.basalt.freecam.forward", InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_UP, "category.basalt.freecam");
+        FREECAM_BACK_KEY = new KeyMapping("key.basalt.freecam.back", InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_DOWN, "category.basalt.freecam");
+        FREECAM_LEFT_KEY = new KeyMapping("key.basalt.freecam.left", InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_LEFT, "category.basalt.freecam");
+        FREECAM_RIGHT_KEY = new KeyMapping("key.basalt.freecam.right", InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_RIGHT, "category.basalt.freecam");
+        FREECAM_UP_KEY = new KeyMapping("key.basalt.freecam.up", InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_PAGE_UP, "category.basalt.freecam");
+        FREECAM_DOWN_KEY = new KeyMapping("key.basalt.freecam.down", InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_PAGE_DOWN, "category.basalt.freecam");
         platform.registerKeyMapping(CLICK_GUI_KEY);
-        platform.registerKeyMapping(HUD_EDITOR_KEY);
+        platform.registerKeyMapping(FREECAM_FORWARD_KEY);
+        platform.registerKeyMapping(FREECAM_BACK_KEY);
+        platform.registerKeyMapping(FREECAM_LEFT_KEY);
+        platform.registerKeyMapping(FREECAM_RIGHT_KEY);
+        platform.registerKeyMapping(FREECAM_UP_KEY);
+        platform.registerKeyMapping(FREECAM_DOWN_KEY);
 
         // 按键轮询走自建事件（MixinMinecraft 注入的 tick 末尾）
         EventBus.subscribe(INSTANCE);
@@ -110,12 +133,6 @@ public final class BasaltClient {
                 MC.setScreen(BasaltClickGUI.INSTANCE);
             } else if (MC.screen instanceof BasaltClickGUI) {
                 MC.setScreen(null);
-            }
-        }
-
-        while (HUD_EDITOR_KEY.consumeClick()) {
-            if (MC.screen == null) {
-                MC.setScreen(new HudEditorScreen());
             }
         }
 
