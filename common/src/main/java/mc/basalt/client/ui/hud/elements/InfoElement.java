@@ -2,8 +2,11 @@ package mc.basalt.client.ui.hud.elements;
 
 import mc.basalt.client.gui.HudEditorScreen;
 import mc.basalt.client.ui.hud.HudElement;
-import mc.basalt.client.ui.widget.UiKit;
+import mc.basalt.client.ui.hud.HudText;
 import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class InfoElement extends HudElement {
     private boolean coordinatesVisible = true;
@@ -24,37 +27,27 @@ public class InfoElement extends HudElement {
         return String.format("XYZ: %.1f %.1f %.1f", mc.player.getX(), mc.player.getY(), mc.player.getZ());
     }
 
+    private List<String> lines() {
+        List<String> lines = new ArrayList<>(2);
+        if (coordinatesVisible) lines.add(coordsText());
+        if (fpsVisible) lines.add(fpsText());
+        if (lines.isEmpty() && HudEditorScreen.isActive()) lines.add("(无信息项)");
+        return lines;
+    }
+
     @Override
     public void render(GuiGraphics context, float tickDelta) {
-        if (coordinatesVisible && fpsVisible) {
-            UiKit.drawText(context, coordsText(), getX(), getY(), 0xAAAAAA);
-            UiKit.drawText(context, fpsText(), getX(), getY() + UiKit.UI_LINE_HEIGHT + 2, 0xAAAAAA);
-        } else if (coordinatesVisible) {
-            UiKit.drawText(context, coordsText(), getX(), getY(), 0xAAAAAA);
-        } else if (fpsVisible) {
-            UiKit.drawText(context, fpsText(), getX(), getY(), 0xAAAAAA);
-        } else if (HudEditorScreen.isActive()) {
-            UiKit.drawText(context, "(无信息项)", getX(), getY(), 0x707070);
-        }
+        HudText.draw(context, getX(), getY(), lines(), 0xFFAAAAAA);
     }
 
     @Override
     public int getWidth() {
-        if (coordinatesVisible && fpsVisible) {
-            return Math.max(UiKit.textWidth(fpsText()), UiKit.textWidth(coordsText()));
-        }
-        if (coordinatesVisible) {
-            return UiKit.textWidth(coordsText());
-        }
-        return fpsVisible ? UiKit.textWidth(fpsText()) : UiKit.textWidth("(无信息项)");
+        return HudText.width(lines());
     }
 
     @Override
     public int getHeight() {
-        if (coordinatesVisible && fpsVisible) {
-            return UiKit.UI_LINE_HEIGHT * 2 + 2;
-        }
-        return UiKit.UI_LINE_HEIGHT;
+        return HudText.height(lines().size());
     }
 
     public boolean isCoordinatesVisible() {

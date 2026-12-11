@@ -1,10 +1,10 @@
 package mc.basalt.client.ui.notifications;
 
-import mc.basalt.client.utils.GuiUtil;
-
 import mc.basalt.client.BasaltClient;
+import mc.basalt.client.ui.renderer.UiResources;
+import mc.basalt.client.ui.renderer.UiViewport;
+import mc.basalt.client.ui.theme.ThemeManager;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.Font;
 
 import java.util.Iterator;
 import java.util.List;
@@ -44,7 +44,7 @@ public final class NotificationManager {
             this.message = message;
             this.type = type;
             this.createdMs = System.currentTimeMillis();
-            this.durationMs = durationMs;
+            this.durationMs = Math.max(1, durationMs);
         }
 
         float progress(long now) {
@@ -66,9 +66,13 @@ public final class NotificationManager {
             return;
         }
 
-        ACTIVE.add(new Notification(title, message, type, durationMs));
-        while (ACTIVE.size() > MAX_NOTIFICATIONS) {
-            ACTIVE.remove(0);
+        synchronized (ACTIVE) {
+            // A repeated toggle should update its card, not stack contradictory copies.
+            ACTIVE.removeIf(notification -> notification.title.equals(title));
+            ACTIVE.add(new Notification(title, message, type, durationMs));
+            while (ACTIVE.size() > MAX_NOTIFICATIONS) {
+                ACTIVE.remove(0);
+            }
         }
     }
 
@@ -107,57 +111,72 @@ public final class NotificationManager {
             return;
         }
 
-        Font font = BasaltClient.MC.font;
-        int screenWidth = context.guiWidth();
-        int screenHeight = context.guiHeight();
+        UiViewport viewport = UiViewport.of(BasaltClient.MC.getWindow().getWidth(),
+                BasaltClient.MC.getWindow().getHeight(), BasaltClient.MC.getWindow().getScreenWidth(), 1);
+        float scale = ThemeManager.get().getModuleListScale();
+        float titleSize = 16 * scale, messageSize = 14 * scale;
+        float paddingX = 12 * scale, paddingY = 8 * scale;
+        float lineGap = 3 * scale, progressHeight = 2 * scale;
+        float titleLine = titleSize * 1.45f, messageLine = messageSize * 1.45f;
+        float boxHeight = paddingY * 2 + titleLine + lineGap + messageLine + lineGap + progressHeight;
+        float gap = 6 * scale;
+        float maxWidth = Math.min(320, viewport.width() * 0.38f);
+        float contentLimit = Math.max(1, maxWidth - paddingX * 2 - 3 * scale);
+        var font = UiResources.font();
+        List<Card> cards = ACTIVE.stream().map(notification -> {
+            String title = font.fit(notification.title, titleSize, contentLimit);
+            String message = font.fit(notification.message, messageSize, contentLimit);
+            float textWidth = Math.max(font.width(title, titleSize), font.width(message, messageSize));
+            return new Card(notification, title, message,
+                    Math.min(maxWidth, Math.max(144 * scale, textWidth + paddingX * 2 + 3 * scale)));
+        }).toList();
 
-        int lineH = font.lineHeight + 1;
-        int boxHeight = lineH * 2 + 6;
-        int gap = 3;
+        float bottom = viewport.height() - 52 * scale;
+        context.flush();
+        var canvas = UiResources.canvas();
+        canvas.begin(viewport);
+        try {
+            for (int i = cards.size() - 1; i >= 0; i--) {
+                Card card = cards.get(i);
+                Notification n = card.notification;
+                long age = Math.max(0, now - n.createdMs);
+                long remaining = n.durationMs - age;
+                float alpha = remaining < FADE_OUT_MS ? Math.max(0, remaining / (float) FADE_OUT_MS) : 1;
+                float slide = 1 - (float) Math.pow(1 - Math.min(1, age / (float) SLIDE_IN_MS), 3);
+                float x = viewport.width() - card.width - 14 * scale + (1 - slide) * 14 * scale;
+                float y = bottom - boxHeight;
+                float radius = 6 * scale;
 
-        // 从底部往上排布（避开快捷栏区域）
-        int y = context.guiHeight() - 40;
+                canvas.rect(x, y, card.width, boxHeight, radius, withAlpha(0xEE191B25, alpha));
+                canvas.border(x, y, card.width, boxHeight, radius, 1 * scale, withAlpha(0x557D8397, alpha));
+                canvas.rect(x, y + 5 * scale, 3 * scale, boxHeight - 10 * scale,
+                        1.5f * scale, withAlpha(n.type.getColor(), alpha));
 
-        for (int i = ACTIVE.size() - 1; i >= 0; i--) {
-            Notification n = ACTIVE.get(i);
-            long age = now - n.createdMs;
-            long remaining = n.durationMs - age;
+                float textX = x + paddingX + 3 * scale;
+                float titleY = y + paddingY + (titleLine - titleSize * 1.45f) / 2;
+                float messageY = y + paddingY + titleLine + lineGap + (messageLine - messageSize * 1.45f) / 2;
+                font.draw(canvas, card.title, textX, titleY, titleSize, withAlpha(0xFFF1F0F5, alpha));
+                font.draw(canvas, card.message, textX, messageY, messageSize, withAlpha(0xFFB7B8C4, alpha));
 
-            // 滑入与淡出
-            float slide = Math.min(1.0f, age / (float) SLIDE_IN_MS);
-            float alpha = 1.0f;
-            if (remaining < FADE_OUT_MS) {
-                alpha = Math.max(0.0f, remaining / (float) FADE_OUT_MS);
+                float progressWidth = Math.max(0, card.width - paddingX * 2);
+                float progressY = y + boxHeight - paddingY / 2 - progressHeight;
+                canvas.rect(x + paddingX, progressY, progressWidth, progressHeight, progressHeight / 2,
+                        withAlpha(0x334E5260, alpha));
+                float progress = Math.max(0, Math.min(1, remaining / (float) n.durationMs));
+                canvas.rect(x + paddingX, progressY, progressWidth * progress, progressHeight, progressHeight / 2,
+                        withAlpha(n.type.getColor(), alpha));
+
+                bottom = y - gap;
             }
-            int xOffset = (int) ((1.0f - slide) * 12);
-
-            int titleWidth = font.width(n.title);
-            int msgWidth = font.width(n.message);
-            int boxWidth = Math.max(titleWidth, msgWidth) + 14;
-
-            int x1 = screenWidth - boxWidth - 4 + xOffset;
-            int y1 = y - boxHeight;
-
-            int bgAlpha = (int) (0xC8 * alpha);
-            int barAlpha = (int) (0xFF * alpha);
-            int textAlpha = (int) (0xFF * alpha);
-
-            // 背景
-            context.fill(x1, y1, x1 + boxWidth, y1 + boxHeight, (bgAlpha << 24));
-            // 左侧类型色条
-            int barColor = (barAlpha << 24) | (n.type.getColor() & 0xFFFFFF);
-            context.fill(x1, y1, x1 + 2, y1 + boxHeight, barColor);
-            // 边框
-            int border = ((int) (0x50 * alpha) << 24) | 0xFFFFFF;
-            GuiUtil.border(context, x1, y1, boxWidth, boxHeight, border);
-
-            // 文本
-            int titleColor = 0xFFFFFF | (textAlpha << 24);
-            int msgColor = 0xB0B0B0 | (textAlpha << 24);
-            context.drawString(font, n.title, x1 + 7, y1 + 4, titleColor);
-            context.drawString(font, n.message, x1 + 7, y1 + 4 + lineH, msgColor);
-
-            y = y1 - gap;
+        } finally {
+            canvas.end();
         }
     }
+
+    private static int withAlpha(int color, float alpha) {
+        int combined = Math.max(0, Math.min(255, Math.round((color >>> 24) * alpha)));
+        return (combined << 24) | (color & 0xFFFFFF);
+    }
+
+    private record Card(Notification notification, String title, String message, float width) { }
 }

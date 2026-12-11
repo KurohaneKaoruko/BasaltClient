@@ -40,5 +40,14 @@ public abstract class MixinFogRenderer {
             RenderSystem.setShaderFogEnd(Math.max(1.0f, viewDistance * 0.5f));
             RenderSystem.setShaderFogShape(FogShape.SPHERE);
         }
+        Minecraft client = Minecraft.getInstance();
+        if (mc.basalt.client.system.modules.tweaks.TweakModule.enabled("DisableDistanceFog")
+                || mc.basalt.client.system.modules.tweaks.TweakModule.enabled("DisableNetherFog")
+                && client.level != null && client.level.dimension().equals(net.minecraft.world.level.Level.NETHER)
+                || mc.basalt.client.system.modules.tweaks.TweakModule.enabled("DisableBossFog")
+                && client.gui.getBossOverlay().shouldCreateWorldFog()) {
+            RenderSystem.setShaderFogStart(Float.MAX_VALUE);
+            RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
+        }
     }
 }

@@ -1,6 +1,7 @@
 package mc.basalt.client.event;
 
 import mc.basalt.client.event.annotations.EventHandler;
+import mc.basalt.client.session.SessionIsolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,6 +45,7 @@ public class EventBus {
     }
 
     public static void post(Event event) {
+        if (!SessionIsolation.allows(event)) return;
         List<Listener> eventListeners = listeners.get(event.getClass());
         if (eventListeners != null) {
             for (Listener listener : eventListeners) {

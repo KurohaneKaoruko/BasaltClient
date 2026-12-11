@@ -26,6 +26,8 @@ public final class ThemeManager {
     private float clickGuiBackdropAlpha = 0.39f;
     private float clickGuiPanelAlpha = 0.66f;
     private String language = "zh";
+    private float interfaceScale = 1f;
+    private float moduleListScale = 1f;
 
     private ThemeManager() {
     }
@@ -171,6 +173,22 @@ public final class ThemeManager {
 
     public String getLanguage() {
         return language;
+    }
+
+    public float getInterfaceScale() {
+        return interfaceScale;
+    }
+
+    public void setInterfaceScale(float value) {
+        if (!Float.isFinite(value)) throw new IllegalArgumentException("Interface scale must be finite");
+        interfaceScale = Math.max(0.45f, Math.min(1.75f, value));
+    }
+
+    public float getModuleListScale() { return moduleListScale; }
+
+    public void setModuleListScale(float value) {
+        if (!Float.isFinite(value)) throw new IllegalArgumentException("Module list scale must be finite");
+        moduleListScale = Math.max(0.75f, Math.min(1.75f, value));
     }
 
     public void setLanguage(String language) {

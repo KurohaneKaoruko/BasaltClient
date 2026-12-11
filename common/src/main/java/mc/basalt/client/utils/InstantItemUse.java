@@ -1,0 +1,64 @@
+package mc.basalt.client.utils;
+
+import mc.basalt.client.system.modules.Modules;
+import mc.basalt.client.session.SessionIsolation;
+import mc.basalt.client.system.modules.ai.AIControl;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.function.Predicate;
+
+/** One immediate item interaction, with the selected slot synchronized before use and after restoration. */
+public final class InstantItemUse {
+    private InstantItemUse() {
+    }
+
+    public static boolean canInteract(Minecraft client) {
+        return client != null && client.isSameThread() && client.player != null && client.level != null
+                && client.gameMode != null && client.getConnection() != null && client.screen == null
+                && client.player.isAlive() && !client.player.isSpectator() && !client.player.isPassenger()
+                && !client.player.isUsingItem() && !client.gameMode.isDestroying()
+                && client.player.containerMenu == client.player.inventoryMenu
+                && client.player.inventoryMenu.getCarried().isEmpty() && !AIControl.isMouseDetached()
+                && !SessionIsolation.isBackgroundContext()
+                && !moduleEnabled("Blink") && !moduleEnabled("Freecam");
+    }
+
+    public static boolean moduleEnabled(String name) {
+        if (!Modules.initialized()) return false;
+        var module = Modules.get().getByName(name);
+        return module != null && module.isEnabled();
+    }
+
+    /** Only use with instant items such as pearls and rockets, never food or charged weapons. */
+    public static boolean use(Minecraft client, Predicate<ItemStack> eligible, boolean allowOffhand) {
+        if (!canInteract(client)) return false;
+        if (allowOffhand && usable(client, client.player.getOffhandItem(), eligible)) {
+            return interact(client, InteractionHand.OFF_HAND);
+        }
+        int selected = client.player.getInventory().selected;
+        int slot = usable(client, client.player.getMainHandItem(), eligible) ? selected : -1;
+        for (int candidate = 0; candidate < 9 && slot < 0; candidate++) {
+            if (usable(client, client.player.getInventory().getItem(candidate), eligible)) slot = candidate;
+        }
+        if (slot < 0) return false;
+        try {
+            HotbarSelection.selectSlot(client, slot);
+            return interact(client, InteractionHand.MAIN_HAND);
+        } finally {
+            HotbarSelection.selectSlot(client, selected);
+        }
+    }
+
+    private static boolean usable(Minecraft client, ItemStack stack, Predicate<ItemStack> eligible) {
+        return !stack.isEmpty() && eligible.test(stack) && !client.player.getCooldowns().isOnCooldown(stack.getItem());
+    }
+
+    private static boolean interact(Minecraft client, InteractionHand hand) {
+        InteractionResult result = client.gameMode.useItem(client.player, hand);
+        if (result.shouldSwing()) client.player.swing(hand);
+        return result.consumesAction();
+    }
+}

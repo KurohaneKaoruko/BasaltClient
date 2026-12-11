@@ -16,5 +16,6 @@ public class MixinGui {
     private void onRender(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
         HudManager.get().render(context, tickCounter.getGameTimeDeltaPartialTick(true));
         AIControl.renderOverlay(context);
+        mc.basalt.client.system.modules.tweaks.TweakDisplay.overlay(context);
     }
 }

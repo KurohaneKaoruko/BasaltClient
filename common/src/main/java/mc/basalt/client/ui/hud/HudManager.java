@@ -56,6 +56,7 @@ public class HudManager {
     }
 
     public void render(GuiGraphics context, float tickDelta) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof mc.basalt.client.gui.IndependentUiScreen) return;
         int screenWidth = context.guiWidth();
         int screenHeight = context.guiHeight();
         boolean editor = HudEditorScreen.isActive();
@@ -73,4 +74,5 @@ public class HudManager {
             NotificationManager.render(context);
         }
     }
+
 }

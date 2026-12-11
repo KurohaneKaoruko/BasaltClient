@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinConnection {
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"), cancellable = true)
     private void onSend(Packet<?> packet, CallbackInfo ci) {
-        PacketEvent.Send event = new PacketEvent.Send(packet);
+        PacketEvent.Send event = new PacketEvent.Send(packet, (Connection) (Object) this);
         EventBus.post(event);
         if (event.isCancelled()) {
             ci.cancel();
@@ -23,7 +23,7 @@ public class MixinConnection {
 
     @Inject(method = "channelRead0", at = @At("HEAD"), cancellable = true)
     private void onReceive(io.netty.channel.ChannelHandlerContext context, Packet<?> packet, CallbackInfo ci) {
-        PacketEvent.Receive event = new PacketEvent.Receive(packet);
+        PacketEvent.Receive event = new PacketEvent.Receive(packet, (Connection) (Object) this);
         EventBus.post(event);
         if (event.isCancelled()) {
             ci.cancel();

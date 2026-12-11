@@ -5,11 +5,13 @@ import com.google.gson.JsonObject;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.modules.Modules;
+import mc.basalt.client.system.modules.tweaks.TweakGroups;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.KeybindSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.system.settings.Setting;
+import mc.basalt.client.system.settings.StringSetting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,7 @@ final class ModuleConfig {
 
     static JsonObject capture() {
         JsonObject result = new JsonObject();
-        for (Module module : Modules.get().getAll()) {
+        for (Module module : Modules.get().getStored()) {
             JsonObject state = new JsonObject();
             state.addProperty("enabled", module.isEnabled());
             state.addProperty("key", module.getKey());
@@ -36,6 +38,8 @@ final class ModuleConfig {
                     settings.addProperty(setting.getName(), mode.get());
                 } else if (setting instanceof KeybindSetting keybind) {
                     settings.addProperty(setting.getName(), keybind.get());
+                } else if (setting instanceof StringSetting text) {
+                    settings.addProperty(setting.getName(), text.get());
                 }
             }
             state.add("settings", settings);
@@ -65,8 +69,9 @@ final class ModuleConfig {
     }
 
     private static List<State> read(JsonObject modules, boolean preset) {
+        modules = migrateGroups(modules);
         List<State> states = new ArrayList<>();
-        for (Module module : Modules.get().getAll()) {
+        for (Module module : Modules.get().getStored()) {
             if (!modules.has(module.getName())) {
                 if (preset) {
                     states.add(new State(module, false, module.getKey(), List.of()));
@@ -83,6 +88,24 @@ final class ModuleConfig {
             }
         }
         return states;
+    }
+
+    private static JsonObject migrateGroups(JsonObject source) {
+        JsonObject migrated = source.deepCopy();
+        for (var group : TweakGroups.groups()) {
+            if (migrated.has(group.getName())) continue;
+            boolean enabled = group.options().stream().anyMatch(option -> {
+                JsonElement entry = source.get(option.getName());
+                if (entry == null || !entry.isJsonObject()) return false;
+                JsonElement state = entry.getAsJsonObject().get("enabled");
+                return state != null && state.isJsonPrimitive() && state.getAsJsonPrimitive().isBoolean() && state.getAsBoolean();
+            });
+            JsonObject state = new JsonObject();
+            state.addProperty("enabled", enabled);
+            state.addProperty("key", group.getKey());
+            migrated.add(group.getName(), state);
+        }
+        return migrated;
     }
 
     private static State readState(Module module, JsonObject json, boolean strict) {
@@ -127,6 +150,13 @@ final class ModuleConfig {
                 throw new IllegalArgumentException("Invalid keyboard binding: " + parsed);
             }
             return () -> keybind.set(parsed);
+        }
+        if (setting instanceof StringSetting text) {
+            String parsed = ConfigValues.string(value);
+            if (parsed.length() > StringSetting.MAX_LENGTH || parsed.indexOf('\0') >= 0) {
+                throw new IllegalArgumentException("Invalid setting text");
+            }
+            return () -> text.set(parsed);
         }
         return null;
     }

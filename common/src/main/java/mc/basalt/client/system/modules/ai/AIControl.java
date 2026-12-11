@@ -15,6 +15,7 @@ import mc.basalt.client.system.config.AICredentialStore;
 import mc.basalt.client.system.settings.KeybindSetting;
 import com.google.gson.JsonObject;
 import mc.basalt.client.ui.notifications.NotificationManager;
+import mc.basalt.client.ui.widget.UiKit;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -154,7 +155,7 @@ public final class AIControl extends Module {
     }
 
     private AIControlInputPolicy.Shortcut shortcut(int key, int action) {
-        boolean capturingBinding = mc.screen instanceof ModuleSettingsScreen settings && settings.isCapturingBinding();
+        boolean capturingBinding = mc.screen instanceof mc.basalt.client.gui.IndependentUiScreen settings && settings.isCapturingBinding();
         return AIControlInputPolicy.shortcut(key, action, pauseKey.get(), stopKey.get(), capturingBinding);
     }
 
@@ -227,14 +228,14 @@ public final class AIControl extends Module {
                 && y >= OVERLAY_TOP && y < OVERLAY_TOP + OVERLAY_HEIGHT;
         graphics.fill(left, OVERLAY_TOP, left + OVERLAY_WIDTH, OVERLAY_TOP + OVERLAY_HEIGHT, 0xE6241B32);
         GuiUtil.border(graphics, left, OVERLAY_TOP, OVERLAY_WIDTH, OVERLAY_HEIGHT, 0xFF775293);
-        graphics.drawString(client.font, paused ? "AI 暂停·手动" : "AI 操控中", left + 10, 18, 0xFFE5D5F7, false);
+        UiKit.drawText(graphics, paused ? "AI 暂停·手动" : "AI 操控中", left + 10, 17, 0xFFE5D5F7);
         graphics.fill(left + PAUSE_LEFT, 12, left + PAUSE_LEFT + PAUSE_WIDTH, 32,
                 pauseHovered ? 0xFF9166BD : paused ? 0xFF805AAC : 0xFF49335F);
         String pauseLabel = paused ? "继续" : "暂停";
-        graphics.drawCenteredString(client.font, pauseLabel, left + PAUSE_LEFT + PAUSE_WIDTH / 2, 18, 0xFFF2E8FF);
+        UiKit.drawCenteredText(graphics, pauseLabel, left + PAUSE_LEFT + PAUSE_WIDTH / 2, 17, 0xFFF2E8FF);
         graphics.fill(left + STOP_LEFT, 12, left + STOP_LEFT + STOP_WIDTH, 32,
                 stopHovered ? 0xFFC94A5B : 0xFF8F2638);
-        graphics.drawCenteredString(client.font, "■", left + STOP_LEFT + STOP_WIDTH / 2, 18, 0xFFFFE7EA);
+        UiKit.drawCenteredText(graphics, "■", left + STOP_LEFT + STOP_WIDTH / 2, 17, 0xFFFFE7EA);
     }
 
     public static void shutdownActive() {

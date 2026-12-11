@@ -76,6 +76,7 @@ public final class RegressionTests {
 
     public static void main(String[] args) throws Exception {
         settings();
+        mc.basalt.client.ui.renderer.IndependentUiTests.main(args);
         theme();
         events();
         hud();
@@ -87,6 +88,8 @@ public final class RegressionTests {
         freecamMovement();
         fluidVision();
         autoFishHandSelection();
+        mc.basalt.client.system.modules.player.AutoEatTests.main(args);
+        mc.basalt.client.system.modules.world.AutoReplantPolicyTests.main(args);
         mc.basalt.client.system.modules.player.AutoRespawnTests.main(args);
         mc.basalt.client.system.modules.player.AutoMendPolicyTests.main(args);
         mc.basalt.client.system.modules.movement.ReverseStepPolicyTests.main(args);

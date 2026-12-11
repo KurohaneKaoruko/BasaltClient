@@ -1,8 +1,10 @@
 package mc.basalt.client.ui.widget;
 
+import mc.basalt.client.accessor.FontAccessor;
 import mc.basalt.client.ui.theme.ThemeManager;
 import mc.basalt.client.utils.GuiUtil;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -23,6 +25,9 @@ public final class UiKit {
             "basalt-client", "ui");
     public static final int UI_LINE_HEIGHT = 12;
     public static final int TEXT_Y_OFFSET = 1;
+
+    private static Font sourceFont;
+    private static Font uiFont;
 
     private UiKit() {
     }
@@ -47,6 +52,23 @@ public final class UiKit {
         drawText(g, text, x + (w - textWidth(text)) / 2, y, color);
     }
 
+    /**
+     * UI font view backed by the live native font-set resolver.
+     * Plain/default-style text resolves to the Basalt UI font while explicit
+     * font styles continue to resolve through Minecraft's current font map.
+     */
+    public static Font font() {
+        Font currentSource = Minecraft.getInstance().font;
+        if (currentSource != sourceFont) {
+            FontAccessor accessor = (FontAccessor) (Object) currentSource;
+            uiFont = new Font(fontId -> accessor.basalt$getFontSet(
+                    Style.DEFAULT_FONT.equals(fontId) ? UI_FONT : fontId),
+                    accessor.basalt$filterFishyGlyphs());
+            sourceFont = currentSource;
+        }
+        return uiFont;
+    }
+
     public static Component styled(String text) {
         return Component.literal(text).setStyle(Style.EMPTY.withFont(UI_FONT));
     }
@@ -56,7 +78,7 @@ public final class UiKit {
     }
 
     public static int textWidth(String text) {
-        return Minecraft.getInstance().font.width(styled(text));
+        return font().width(styled(text));
     }
 
     private static int withAlpha(int color, int alpha) {
@@ -87,11 +109,11 @@ public final class UiKit {
     }
 
     public static void drawText(GuiGraphics graphics, String text, int x, int y, int color) {
-        graphics.drawString(Minecraft.getInstance().font, styled(text), x, y + TEXT_Y_OFFSET, color, false);
+        graphics.drawString(font(), styled(text), x, y + TEXT_Y_OFFSET, color, false);
     }
 
     public static void drawText(GuiGraphics graphics, Component text, int x, int y, int color) {
-        graphics.drawString(Minecraft.getInstance().font, styled(text), x, y + TEXT_Y_OFFSET, color, false);
+        graphics.drawString(font(), styled(text), x, y + TEXT_Y_OFFSET, color, false);
     }
 
     public static void drawCenteredText(GuiGraphics graphics, String text, int centerX, int y, int color) {

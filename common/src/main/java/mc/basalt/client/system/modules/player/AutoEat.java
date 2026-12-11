@@ -8,6 +8,7 @@ import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -81,6 +82,32 @@ public class AutoEat extends Module {
         }
     }
 
+    /** Own the automatic use attempt so vanilla cannot first click a block or entity. */
+    public boolean useFoodWithoutInteraction() {
+        if (!eating) return false;
+
+        // Cancel this attempt even if the food/session changed; never fall through to the offhand.
+        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.level != eatingLevel
+                || !mc.player.isAlive() || mc.player.isSpectator() || mc.screen != null
+                || mc.player.getInventory().selected != foodSlot
+                || mc.player.getFoodData().getFoodLevel() > hunger.get()
+                || !isAllowedFood(mc.player.getMainHandItem(), safeFoodOnly.get())) {
+            stopEating();
+            return true;
+        }
+        if (mc.gameMode.isDestroying() || mc.player.isHandsBusy() || mc.player.isUsingItem()) return true;
+
+        ItemStack stack = mc.player.getMainHandItem();
+        if (!stack.isItemEnabled(mc.level.enabledFeatures())) return true;
+
+        var result = mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        if (result.consumesAction()) {
+            if (result.shouldSwing()) mc.player.swing(InteractionHand.MAIN_HAND);
+            mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
+        }
+        return true;
+    }
+
     private void stopEating() {
         if (!eating) {
             return;
@@ -125,17 +152,17 @@ public class AutoEat extends Module {
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             FoodProperties food = stack.get(DataComponents.FOOD);
-            if (food == null) {
-                continue;
-            }
-            if (safeFoodOnly.get() && UNSAFE_FOODS.contains(stack.getItem())) {
-                continue;
-            }
+            if (!isAllowedFood(stack, safeFoodOnly.get())) continue;
             if (food.nutrition() > bestNutrition) {
                 bestNutrition = food.nutrition();
                 bestSlot = i;
             }
         }
         return bestSlot;
+    }
+
+    static boolean isAllowedFood(ItemStack stack, boolean safeFoodOnly) {
+        return !stack.isEmpty() && stack.get(DataComponents.FOOD) != null
+                && (!safeFoodOnly || !UNSAFE_FOODS.contains(stack.getItem()));
     }
 }

@@ -2,7 +2,11 @@ package mc.basalt.client.platform.fabric;
 
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.platform.Platform;
+import mc.basalt.client.session.SessionManager;
+import mc.basalt.client.session.ui.SessionUi;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
@@ -15,6 +19,13 @@ public class FabricPlatform implements ClientModInitializer, Platform {
     @Override
     public void onInitializeClient() {
         BasaltClient.init(this);
+        SessionManager.get().initialize();
+        SessionUi.initialize();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SessionManager.get().tick();
+            SessionUi.tick();
+        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> SessionManager.get().closeAll());
     }
 
     @Override

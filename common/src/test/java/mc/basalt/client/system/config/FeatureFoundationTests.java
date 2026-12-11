@@ -40,6 +40,8 @@ public final class FeatureFoundationTests {
             }
         }
         System.out.println("Feature foundation checks passed: " + checks);
+        UtilityInteractionTests.main(args);
+        ElytraFlightTests.main(args);
     }
 
     private static void friends(Path file) throws Exception {

@@ -1,6 +1,7 @@
 package mc.basalt.client.mixin;
 
 import mc.basalt.client.BasaltClient;
+import mc.basalt.client.session.SessionIsolation;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class MixinEntityHitbox {
     @Inject(method = "getPickRadius", at = @At("HEAD"), cancellable = true)
     private void onGetPickRadius(CallbackInfoReturnable<Float> cir) {
-        if (BasaltClient.HITBOXES_ENABLED) {
+        if (!SessionIsolation.isBackgroundContext() && BasaltClient.HITBOXES_ENABLED) {
             cir.setReturnValue(BasaltClient.HITBOXES_VALUE);
         }
     }

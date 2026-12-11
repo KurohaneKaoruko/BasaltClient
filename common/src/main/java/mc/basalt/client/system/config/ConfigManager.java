@@ -9,6 +9,7 @@ import mc.basalt.client.system.modules.ai.AIControl;
 import mc.basalt.client.ui.hud.HudElement;
 import mc.basalt.client.ui.hud.HudManager;
 import mc.basalt.client.ui.hud.elements.InfoElement;
+import mc.basalt.client.ui.renderer.UiViewport;
 import mc.basalt.client.ui.theme.ThemeManager;
 
 import java.io.IOException;
@@ -45,6 +46,9 @@ public class ConfigManager {
         themeJson.addProperty("clickGuiBackdropAlpha", theme.getClickGuiBackdropAlpha());
         themeJson.addProperty("clickGuiPanelAlpha", theme.getClickGuiPanelAlpha());
         themeJson.addProperty("language", theme.getLanguage());
+        themeJson.addProperty("interfaceScale", theme.getInterfaceScale());
+        themeJson.addProperty("interfaceScaleVersion", 2);
+        themeJson.addProperty("moduleListScale", theme.getModuleListScale());
         json.add("theme", themeJson);
 
         JsonObject hudJson = new JsonObject();
@@ -144,6 +148,15 @@ public class ConfigManager {
         read(json, "clickGuiBackdropAlpha", value -> theme.setClickGuiBackdropAlpha((float) ConfigValues.number(value)));
         read(json, "clickGuiPanelAlpha", value -> theme.setClickGuiPanelAlpha((float) ConfigValues.number(value)));
         read(json, "language", value -> theme.setLanguage(ConfigValues.string(value)));
+        read(json, "interfaceScale", value -> {
+            float scale = (float) ConfigValues.number(value);
+            boolean relativeScale = json.has("interfaceScaleVersion") && ConfigValues.integer(json.get("interfaceScaleVersion")) >= 2;
+            if (!relativeScale) {
+                scale = scale == 1f ? 1f : scale / UiViewport.INTERFACE_BASE_SCALE;
+            }
+            theme.setInterfaceScale(scale);
+        });
+        read(json, "moduleListScale", value -> theme.setModuleListScale((float) ConfigValues.number(value)));
     }
 
     private static void loadHud(JsonObject json) {

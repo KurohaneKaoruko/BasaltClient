@@ -1,6 +1,7 @@
 package mc.basalt.client.ui.theme;
 
 import mc.basalt.client.system.modules.Module;
+import mc.basalt.client.system.settings.Setting;
 
 import java.util.Map;
 
@@ -19,12 +20,12 @@ public final class Lang {
             Map.entry("AutoTotem", "Automatically swaps a totem to the offhand at low health."),
             Map.entry("AutoArmor", "Automatically equips the best armor."),
             Map.entry("AutoCrystal", "Automatically places and breaks end crystals."),
-            Map.entry("Criticals", "Automatically performs critical hits."),
+            Map.entry("Criticals", "Adds critical-hit movement only to fully charged attacks; Jump mode assists subsequent airborne attacks."),
             Map.entry("AutoClicker", "Clicks automatically while holding attack."),
             Map.entry("TriggerBot", "Attacks automatically when the crosshair is on a target."),
             Map.entry("Flight", "Creative-style flight with adjustable speed."),
             Map.entry("Speed", "Move faster (vanilla bhop / strafe)."),
-            Map.entry("NoFall", "Eliminates fall damage."),
+            Map.entry("NoFall", "Prevents fall damage using multiple modes; preserves airborne state when deploying and gliding with an elytra."),
             Map.entry("Step", "Step up blocks without jumping."),
             Map.entry("Jesus", "Walk on water."),
             Map.entry("Scaffold", "Builds below you with configurable depth and layer count; can keep a fixed height."),
@@ -61,7 +62,7 @@ public final class Lang {
             Map.entry("HitBoxes", "Expands entity hitboxes for easier hits."),
             Map.entry("Reach", "Extends attack and interaction range."),
             Map.entry("NoSlow", "No slowdown while using items."),
-            Map.entry("AntiHunger", "Reduces server-side hunger drain."),
+            Map.entry("AntiHunger", "Hides sprint-start packets while retaining local sprint movement; restores sprint state when disabled."),
             Map.entry("LongJump", "Boosts horizontal jump distance."),
             Map.entry("NoRender", "Removes various screen overlays."),
             Map.entry("AutoReplenish", "Refills low hotbar stacks from matching main-inventory stacks."),
@@ -72,7 +73,11 @@ public final class Lang {
             Map.entry("ReverseStep", "Adds a controlled downward impulse toward a safe nearby landing."),
             Map.entry("HoleESP", "Marks safe one-block holes in already loaded chunks."),
             Map.entry("AutoMend", "Uses hotbar experience bottles to repair damaged equipped Mending gear."),
-            Map.entry("WaypointESP", "Marks saved waypoints in the current dimension."));
+            Map.entry("WaypointESP", "Marks saved waypoints in the current dimension."),
+            Map.entry("PearlThrow", "Press V (configurable) to throw one hotbar/offhand pearl and restore your selected slot."),
+            Map.entry("AutoRocket", "Uses hotbar/offhand rockets during elytra gliding, with interval and speed limits."),
+            Map.entry("ElytraFly", "Steer a real elytra glide with level flight/hover or continuous rocket-free thrust along your view; S brakes in glide mode."),
+            Map.entry("AirPlace", "Hold use with a building block to request placement in empty air within reach; server acceptance is required."));
 
     private Lang() {
     }
@@ -90,9 +95,21 @@ public final class Lang {
         return isEn() ? module.getName() : module.getDisplayName();
     }
 
+    /** Legacy bilingual setting names remain stable config keys; only their labels are localized. */
+    public static String settingName(Setting<?> setting) {
+        String name = setting.getName();
+        int separator = name.indexOf(" / ");
+        if (separator < 0) return name;
+        return isEn() ? name.substring(separator + 3) : name.substring(0, separator);
+    }
+
     /** 模块描述：英文模式查表，缺省回退中文。 */
     public static String moduleDescription(Module module) {
         if (isEn()) {
+            if (module instanceof mc.basalt.client.system.modules.tweaks.TweakGroup group) return group.englishDescription();
+            if (module instanceof mc.basalt.client.system.modules.tweaks.TweakModule tweak) {
+                return tweak.englishDescription();
+            }
             String en = MODULE_DESCRIPTIONS_EN.get(module.getName());
             if (en != null) {
                 return en;

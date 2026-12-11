@@ -28,8 +28,8 @@ public class ReverseStep extends Module {
     private boolean acceleratedThisFall;
 
     public ReverseStep() {
-        super("ReverseStep", "反向落步 / Reverse Step",
-                "接近安全落地点时加快下落，不影响水平移动。 / Accelerates descent toward a nearby safe landing without changing horizontal movement.",
+        super("ReverseStep", "反向落步",
+                "接近安全落地点时加快下落，不影响水平移动。",
                 Category.Movement);
         addSetting(triggerDistance);
         addSetting(maxAddedDownwardSpeed);

@@ -21,7 +21,9 @@ import mc.basalt.client.system.config.MacroManager;
 import mc.basalt.client.system.modules.misc.AntiAFK;
 import mc.basalt.client.system.modules.misc.Timer;
 import mc.basalt.client.system.modules.movement.AutoWalk;
+import mc.basalt.client.system.modules.movement.AutoRocket;
 import mc.basalt.client.system.modules.movement.EntityControl;
+import mc.basalt.client.system.modules.movement.ElytraFly;
 import mc.basalt.client.system.modules.movement.Flight;
 import mc.basalt.client.system.modules.movement.Jesus;
 import mc.basalt.client.system.modules.movement.NoFall;
@@ -39,6 +41,7 @@ import mc.basalt.client.system.modules.player.AutoTool;
 import mc.basalt.client.system.modules.player.Blink;
 import mc.basalt.client.system.modules.player.ChestStealer;
 import mc.basalt.client.system.modules.player.FastPlace;
+import mc.basalt.client.system.modules.player.PearlThrow;
 import mc.basalt.client.system.modules.render.ESP;
 import mc.basalt.client.system.modules.render.FluidVision;
 import mc.basalt.client.system.modules.render.Freecam;
@@ -99,6 +102,8 @@ public class Modules {
         add(new SafeWalk());
         add(new EntityControl());
         add(new AutoWalk());
+        add(new AutoRocket());
+        add(new ElytraFly());
         add(new ReverseStep());
         add(new mc.basalt.client.system.modules.movement.LongJump());
         add(new mc.basalt.client.system.modules.movement.NoSlow());
@@ -124,6 +129,7 @@ public class Modules {
 
         // Player
         add(new FastPlace());
+        add(new PearlThrow());
         add(new AutoReplenish());
         add(new ChestStealer());
         add(new Blink());
@@ -146,6 +152,9 @@ public class Modules {
         add(new mc.basalt.client.system.modules.world.AutoFish());
         add(new mc.basalt.client.system.modules.world.StashFinder());
         add(new mc.basalt.client.system.modules.world.AutoReplant());
+        add(new mc.basalt.client.system.modules.world.AirPlace());
+
+        mc.basalt.client.system.modules.tweaks.TweakRuntime.register(this::add);
 
         initialized = true;
         EventBus.subscribe(this);
@@ -159,6 +168,13 @@ public class Modules {
         return modules;
     }
 
+    /** Includes grouped feature states for persistence and existing per-feature bindings. */
+    public List<Module> getStored() {
+        List<Module> stored = new ArrayList<>(modules);
+        stored.addAll(mc.basalt.client.system.modules.tweaks.TweakGroups.children());
+        return stored;
+    }
+
     public List<Module> getByCategory(Category category) {
         return modules.stream()
                 .filter(m -> m.getCategory() == category)
@@ -169,7 +185,7 @@ public class Modules {
         return modules.stream()
                 .filter(m -> m.getName().equalsIgnoreCase(name))
                 .findFirst()
-                .orElse(null);
+                .orElseGet(() -> mc.basalt.client.system.modules.tweaks.TweakGroups.child(name));
     }
 
     @EventHandler
@@ -185,7 +201,7 @@ public class Modules {
         if (MacroManager.get().onKey(event.getKey())) {
             return;
         }
-        for (Module module : modules) {
+        for (Module module : getStored()) {
             if (module.getKey() == event.getKey()) {
                 module.toggle();
             }
@@ -202,7 +218,7 @@ public class Modules {
             return;
         }
         int encoded = MouseEvent.encode(event.getButton());
-        for (Module module : modules) {
+        for (Module module : getStored()) {
             if (module.getKey() == encoded) {
                 module.toggle();
             }

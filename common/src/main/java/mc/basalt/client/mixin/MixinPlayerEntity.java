@@ -1,6 +1,7 @@
 package mc.basalt.client.mixin;
 
 import mc.basalt.client.BasaltClient;
+import mc.basalt.client.session.SessionIsolation;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinPlayerEntity {
     @Inject(method = "isStayingOnGroundSurface", at = @At("HEAD"), cancellable = true)
     private void onClipAtLedge(CallbackInfoReturnable<Boolean> cir) {
-        if (BasaltClient.SAFEWALK_ENABLED && (Object) this == BasaltClient.MC.player) {
+        if (!SessionIsolation.isBackgroundContext() && BasaltClient.SAFEWALK_ENABLED && (Object) this == BasaltClient.MC.player) {
             cir.setReturnValue(true);
         }
     }

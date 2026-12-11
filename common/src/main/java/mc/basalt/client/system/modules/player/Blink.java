@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class Blink extends Module {
     private final List<Packet<?>> packets = new ArrayList<>();
@@ -28,6 +29,11 @@ public class Blink extends Module {
         if (mc.player != null) {
             fakePlayer = new RemotePlayer(mc.level, mc.player.getGameProfile());
             fakePlayer.restoreFrom(mc.player);
+            // Server-assigned ids can overlap the client's constructor counter.
+            int shadowId = -1;
+            while (shadowId == mc.player.getId() || mc.level.getEntity(shadowId) != null) shadowId--;
+            fakePlayer.setId(shadowId);
+            fakePlayer.setUUID(UUID.randomUUID());
             fakePlayer.setYHeadRot(mc.player.getYHeadRot());
             mc.level.addEntity(fakePlayer);
         }

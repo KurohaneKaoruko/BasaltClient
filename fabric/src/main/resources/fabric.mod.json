@@ -20,7 +20,8 @@
 	},
 	"accessWidener": "basalt-client.accesswidener",
 	"mixins": [
-		"basalt-client.mixins.json"
+		"basalt-client.mixins.json",
+		"basalt-client.sessions.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.16.14",
