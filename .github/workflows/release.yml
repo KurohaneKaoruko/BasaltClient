@@ -1,4 +1,4 @@
-# 自动发布：推送 v* 标签时构建并创建 GitHub Release，附上三个加载器 mod 文件
+# 本体发布：推送 v* 标签时只构建并上传本体四个目标，不发布 addons。
 name: release
 
 on:
@@ -39,7 +39,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: build mod jars
-        run: ./gradlew build
+        run: ./gradlew :core:build
 
       - name: validate packaged versions
         env:
@@ -61,9 +61,10 @@ jobs:
           fi
           gh release create "$TAG" --verify-tag --latest \
             --title "玄武岩CLIENT $TAG" --notes-file "$NOTES" \
-            "fabric/build/libs/basalt-client-fabric-$VERSION.jar" \
-            "neoforge/build/libs/basalt-client-neoforge-$VERSION.jar" \
-            "forge/build/libs/basalt-client-forge-$FORGE_VERSION.jar"
+            "core/fabric/build/libs/basalt-client-fabric-$VERSION.jar" \
+            "core/fabric1201/build/libs/basalt-client-fabric-1.20.1-$FORGE_VERSION.jar" \
+            "core/neoforge/build/libs/basalt-client-neoforge-$VERSION.jar" \
+            "core/forge/build/libs/basalt-client-forge-$FORGE_VERSION.jar"
 
       - name: verify published downloads
         env:
@@ -74,10 +75,12 @@ jobs:
           FORGE_VERSION="${VERSION%%+*}+1.20.1"
           gh release download "$TAG" \
             --pattern "basalt-client-fabric-$VERSION.jar" \
+            --pattern "basalt-client-fabric-1.20.1-$FORGE_VERSION.jar" \
             --pattern "basalt-client-neoforge-$VERSION.jar" \
             --pattern "basalt-client-forge-$FORGE_VERSION.jar" \
             --dir "$RUNNER_TEMP/published"
           python3 scripts/verify_release.py --tag "$TAG" --artifacts-dir "$RUNNER_TEMP/published"
-          cmp "fabric/build/libs/basalt-client-fabric-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-fabric-$VERSION.jar"
-          cmp "neoforge/build/libs/basalt-client-neoforge-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-neoforge-$VERSION.jar"
-          cmp "forge/build/libs/basalt-client-forge-$FORGE_VERSION.jar" "$RUNNER_TEMP/published/basalt-client-forge-$FORGE_VERSION.jar"
+          cmp "core/fabric/build/libs/basalt-client-fabric-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-fabric-$VERSION.jar"
+          cmp "core/fabric1201/build/libs/basalt-client-fabric-1.20.1-$FORGE_VERSION.jar" "$RUNNER_TEMP/published/basalt-client-fabric-1.20.1-$FORGE_VERSION.jar"
+          cmp "core/neoforge/build/libs/basalt-client-neoforge-$VERSION.jar" "$RUNNER_TEMP/published/basalt-client-neoforge-$VERSION.jar"
+          cmp "core/forge/build/libs/basalt-client-forge-$FORGE_VERSION.jar" "$RUNNER_TEMP/published/basalt-client-forge-$FORGE_VERSION.jar"

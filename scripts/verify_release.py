@@ -1,4 +1,4 @@
-"""Check release tags, build properties, and both loaders' packaged versions."""
+"""Check core release tags and packaged versions without including addon artifacts."""
 
 import argparse
 import hashlib
@@ -7,7 +7,10 @@ from pathlib import Path
 import re
 import sys
 import tomllib
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
+
+
+LOADERS = ("fabric", "fabric1201", "neoforge", "forge")
 
 
 def require(condition, message):
@@ -36,29 +39,50 @@ def verify_properties(root, tag):
 
 
 def packaged_version(loader, version):
-    if loader == "forge":
+    if loader in ("forge", "fabric1201"):
         return f"{version.split('+', 1)[0]}+1.20.1"
     return version
 
 
 def packaged_minecraft(loader, minecraft):
-    return "1.20.1" if loader == "forge" else minecraft
+    return "1.20.1" if loader in ("forge", "fabric1201") else minecraft
+
+
+def artifact_name(loader, version):
+    require(loader in LOADERS, f"Unknown loader: {loader}")
+    name = "fabric-1.20.1" if loader == "fabric1201" else loader
+    return f"basalt-client-{name}-{packaged_version(loader, version)}.jar"
+
+
+def source_directory(root):
+    # Historical release repair jobs still check out the pre-monorepo layout.
+    return root / "core" if (root / "core").is_dir() else root
+
+
+def release_loaders(root):
+    source = source_directory(root)
+    if source != root:
+        return LOADERS
+    loaders = tuple(loader for loader in LOADERS if (source / loader / "build.gradle").is_file())
+    require(loaders, f"No core loader projects found in {source}")
+    return loaders
 
 
 def verify_artifact(path, loader, version, minecraft):
-    require(loader in ("fabric", "neoforge", "forge"), f"Unknown loader: {loader}")
     artifact_version = packaged_version(loader, version)
     artifact_minecraft = packaged_minecraft(loader, minecraft)
-    require(path.name == f"basalt-client-{loader}-{artifact_version}.jar",
+    require(path.name == artifact_name(loader, version),
             f"Unexpected artifact name: {path.name}")
     with ZipFile(path) as jar:
         require(jar.testzip() is None, f"Corrupted jar: {path}")
         require("mc/basalt/client/BasaltClient.class" in jar.namelist(), f"Missing client classes: {path}")
+        require(not any(name.startswith("mc/basalt/addons/") for name in jar.namelist()),
+                f"Addon classes bundled in core artifact: {path}")
         unwanted = [name for name in jar.namelist()
                     if name.startswith(("mc/basalt/client/smoke/", "mc/basalt/client/system/config/RegressionTests",
                                         "mc/basalt/client/system/config/NeoForgeRegressionTests"))]
         require(not unwanted, f"Test fixture packaged in {path}: {unwanted}")
-        if loader == "fabric":
+        if loader in ("fabric", "fabric1201"):
             metadata = json.loads(jar.read("fabric.mod.json"))
             require(metadata["id"] == "basalt-client", f"Unexpected Fabric mod id: {path}")
             require(metadata["version"] == artifact_version, f"Fabric metadata version mismatch: {path}")
@@ -103,9 +127,9 @@ def main():
     print(f"Verified {args.tag}: mod_version={version}, minecraft_version={minecraft}")
     if args.properties_only:
         return
-    for loader in ("fabric", "neoforge", "forge"):
-        directory = args.artifacts_dir if args.artifacts_dir is not None else args.root / loader / "build/libs"
-        path = directory / f"basalt-client-{loader}-{packaged_version(loader, version)}.jar"
+    for loader in release_loaders(args.root):
+        directory = args.artifacts_dir if args.artifacts_dir is not None else source_directory(args.root) / loader / "build/libs"
+        path = directory / artifact_name(loader, version)
         digest = verify_artifact(path, loader, version, minecraft)
         print(f"Verified {path}: sha256:{digest}")
 
@@ -113,5 +137,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, OSError, StopIteration) as error:
+    except (ValueError, KeyError, OSError, StopIteration, BadZipFile) as error:
         sys.exit(f"Release validation failed: {error}")

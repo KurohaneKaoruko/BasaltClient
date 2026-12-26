@@ -1,0 +1,11 @@
+plugins {
+	id 'base'
+}
+
+description = 'Independently packaged Basalt addons'
+
+['assemble', 'check', 'build'].each { lifecycle ->
+	tasks.named(lifecycle) {
+		dependsOn childProjects.values().collect { "${it.path}:${lifecycle}" }
+	}
+}

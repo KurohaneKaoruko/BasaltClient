@@ -1,45 +1,15 @@
-// 根项目仅提供公共配置；实际模块见 fabric / neoforge
-// common 目录是共享源码集，不是独立 gradle 模块
-
-allprojects {
-	group = project.maven_group
-	version = project.mod_version
+plugins {
+	id 'base'
 }
 
-subprojects {
-	apply plugin: 'java'
+// Core-only conventions must not leak shared sources, tests or versions into addons.
+ext.coreTargets = [':fabric', ':fabric1201', ':neoforge', ':forge']
+configure(coreTargets.collect { project(it) }) {
+	apply from: rootProject.file('gradle/core-conventions.gradle')
+}
 
-	java {
-		toolchain.languageVersion = JavaLanguageVersion.of(21)
-		sourceCompatibility = JavaVersion.VERSION_21
-		targetCompatibility = JavaVersion.VERSION_21
-	}
-
-	tasks.withType(JavaCompile).configureEach {
-		it.options.encoding = 'UTF-8'
-		it.options.release = 21
-	}
-
-	sourceSets.test.java.srcDir(rootProject.file('common/src/test/java'))
-
-	// 无需新增测试依赖：两种加载器分别在自己的运行时类路径验证共享逻辑。
-	tasks.register('regressionTest', JavaExec) {
-		group = 'verification'
-		description = 'Run shared configuration, input, HUD, Scaffold, layout, freecam and player policy checks'
-		dependsOn tasks.named('testClasses')
-		classpath = sourceSets.test.runtimeClasspath
-		mainClass = 'mc.basalt.client.system.config.RegressionTests'
-		javaLauncher = javaToolchains.launcherFor {
-			languageVersion = JavaLanguageVersion.of(21)
-		}
-		workingDir layout.buildDirectory.dir('regressionTest')
-		doFirst {
-			workingDir.mkdirs()
-		}
-		jvmArgs '-Djava.awt.headless=true'
-	}
-
-	tasks.named('check') {
-		dependsOn tasks.named('regressionTest')
+['assemble', 'check', 'build'].each { lifecycle ->
+	tasks.named(lifecycle) {
+		dependsOn ":core:${lifecycle}", ":addons:${lifecycle}"
 	}
 }

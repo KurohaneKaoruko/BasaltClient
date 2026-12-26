@@ -1,0 +1,9 @@
+sourceSets.test.java.srcDir('../common/src/test/java')
+tasks.register('forgingTest', JavaExec) {
+	group = 'verification'
+	description = 'Check shortest forging paths and acknowledgement-driven execution'
+	dependsOn tasks.named('testClasses')
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'mc.basalt.addons.tfc.forge.ForgingTests'
+}
+tasks.named('check') { dependsOn tasks.named('forgingTest') }

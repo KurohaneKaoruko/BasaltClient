@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "${addon_id}",
+  "version": "${version}",
+  "name": "${addon_name}",
+  "description": "Minimal independently packaged Basalt addon.",
+  "environment": "client",
+  "license": "GPL-3.0-or-later",
+  "entrypoints": {
+    "client": ["mc.basalt.addons.example.fabric.ExampleFabric"]
+  },
+  "depends": {
+    "basalt-client": ">=${basalt_version}",
+    "fabricloader": ">=0.16.14",
+    "fabric-api": "*",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}"
+  }
+}

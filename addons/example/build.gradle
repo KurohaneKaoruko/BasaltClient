@@ -1,0 +1,16 @@
+plugins {
+	id 'base'
+}
+
+description = 'Minimal loader-native addon; not bundled with Basalt Client'
+group = 'mc.basalt.addons'
+version = '0.1.0'
+ext.addonId = 'basaltexample'
+ext.addonName = 'Basalt Example'
+ext.addonArchiveName = 'basalt-addon-example'
+
+['assemble', 'check', 'build'].each { lifecycle ->
+	tasks.named(lifecycle) {
+		dependsOn childProjects.values().collect { "${it.path}:${lifecycle}" }
+	}
+}

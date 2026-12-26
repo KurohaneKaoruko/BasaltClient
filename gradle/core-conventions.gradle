@@ -1,0 +1,27 @@
+apply from: rootProject.file('gradle/java-conventions.gradle')
+
+group = project.maven_group
+version = project.mod_version
+
+sourceSets.test.java.srcDir(rootProject.file('core/common/src/test/java'))
+
+// Run the existing shared harness only on client targets, not on addon projects.
+tasks.register('regressionTest', JavaExec) {
+	group = 'verification'
+	description = 'Run shared client regression checks'
+	dependsOn tasks.named('testClasses')
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'mc.basalt.client.system.config.RegressionTests'
+	javaLauncher = javaToolchains.launcherFor {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+	workingDir layout.buildDirectory.dir('regressionTest')
+	doFirst {
+		workingDir.mkdirs()
+	}
+	jvmArgs '-Djava.awt.headless=true'
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('regressionTest')
+}

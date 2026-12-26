@@ -15,7 +15,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "common/src/main/resources/assets/basalt-client/font/ui.ttf"
+OUTPUT = ROOT / "core/common/src/main/resources/assets/basalt-client/font/ui.ttf"
 
 
 def main():
@@ -26,7 +26,7 @@ def main():
         font = instantiateVariableFont(source, {"wght": 500}, inplace=False, updateFontNames=True)
     coverage = font.getBestCmap()
     required = set()
-    for path in (ROOT / "common/src/main").rglob("*"):
+    for path in (ROOT / "core/common/src/main").rglob("*"):
         if path.suffix in (".java", ".json", ".js", ".html"):
             required.update(ord(char) for char in path.read_text(encoding="utf-8")
                             if 0x3400 <= ord(char) <= 0x9FFF)

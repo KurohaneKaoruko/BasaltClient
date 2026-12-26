@@ -1,0 +1,25 @@
+{
+	"schemaVersion": 1,
+	"id": "basalt-client",
+	"version": "${version}",
+	"name": "玄武岩CLIENT",
+	"description": "拥有多项辅助功能的客户端模组。",
+	"authors": ["Kaoruko"],
+	"contact": {
+		"sources": "https://github.com/kurohanekaoruko/BasaltClient",
+		"issues": "https://github.com/kurohanekaoruko/BasaltClient/issues"
+	},
+	"icon": "assets/basalt-client/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["mc.basalt.client.platform.fabric.FabricPlatform"]
+	},
+	"accessWidener": "basalt-client.accesswidener",
+	"mixins": ["basalt-client-fabric1201.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.14.21",
+		"minecraft": "~1.20.1",
+		"java": ">=17",
+		"fabric-api": "*"
+	}
+}

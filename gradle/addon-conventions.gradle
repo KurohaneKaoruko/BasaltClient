@@ -1,0 +1,93 @@
+// Apply from a loader target after setting basaltCoreProject, addonMinecraftVersion and javaRelease.
+apply from: rootProject.file('gradle/java-conventions.gradle')
+evaluationDependsOn(project.basaltCoreProject)
+ext.basaltCore = project(project.basaltCoreProject)
+ext.addonRunDirectory = rootProject.file("dev/addons/${parent.name}/${name}/run")
+
+group = parent.group
+version = "${parent.version}+${addonMinecraftVersion}"
+base {
+	archivesName = "${parent.addonArchiveName}-${project.name}-${addonMinecraftVersion}"
+}
+
+sourceSets.main {
+	java.srcDir(parent.file('common/src/main/java'))
+	resources.srcDir(parent.file('common/src/main/resources'))
+}
+
+def metadata = [
+	addon_id: parent.addonId,
+	addon_name: parent.addonName,
+	version: project.version.toString(),
+	minecraft_version: project.addonMinecraftVersion.toString(),
+	java_version: project.javaRelease.toString(),
+	basalt_version: basaltCore.version.toString()
+]
+tasks.named('processResources', ProcessResources) {
+	inputs.properties(metadata)
+	filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+		expand(metadata)
+	}
+}
+
+tasks.named('jar', Jar) {
+	manifest.attributes('Implementation-Version': project.version, 'Implementation-Title': parent.addonName)
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_${parent.addonArchiveName}" }
+	}
+}
+
+// Verify the installable jar, not Loom's intermediate dev jar or Forge's pre-reobf input.
+def packagedJar = tasks.named(plugins.hasPlugin('fabric-loom') ? 'remapJar' : 'jar')
+tasks.register('verifyAddonJar') {
+	group = 'verification'
+	description = 'Check independent addon packaging and loader metadata'
+	dependsOn packagedJar
+	if (plugins.hasPlugin('net.minecraftforge.gradle')) dependsOn 'reobfJar'
+	inputs.file(packagedJar.flatMap { it.archiveFile })
+	inputs.properties(metadata)
+	doLast {
+		def archive = packagedJar.get().archiveFile.get().asFile
+		new java.util.zip.ZipFile(archive).withCloseable { zip ->
+			def entries = zip.entries().toList()*.name
+			if (!entries.any { it.endsWith('.class') }) throw new GradleException("No addon classes in ${archive}")
+			if (entries.any { it.startsWith('mc/basalt/client/') || it.startsWith('assets/basalt-client/') }) {
+				throw new GradleException("Core classes/resources must not be bundled in ${archive}")
+			}
+			verifyAddonMetadata(zip, metadata)
+		}
+	}
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('verifyAddonJar')
+}
+
+void verifyAddonMetadata(java.util.zip.ZipFile zip, Map expected) {
+	def fabric = zip.getEntry('fabric.mod.json')
+	if (fabric != null) {
+		def actual = new groovy.json.JsonSlurper().parseText(zip.getInputStream(fabric).getText('UTF-8'))
+		if (actual.id != expected.addon_id || actual.version != expected.version
+				|| actual.depends?.get('basalt-client') != ">=${expected.basalt_version}"
+				|| actual.depends?.minecraft != "~${expected.minecraft_version}") {
+			throw new GradleException('Addon Fabric metadata does not match the configured version or core dependency')
+		}
+		return
+	}
+	def declaration = zip.getEntry('META-INF/neoforge.mods.toml') ?: zip.getEntry('META-INF/mods.toml')
+	if (declaration == null) throw new GradleException('Addon loader metadata is missing')
+	def toml = zip.getInputStream(declaration).getText('UTF-8')
+	def mod = toml.split(/\[\[dependencies\./, 2)[0]
+	def coreDependency = toml.split(/\[\[dependencies\.[^\]]+\]\]/).drop(1).find { tomlValue(it, 'modId') == 'basaltclient' }
+	def manifest = new java.util.jar.Manifest(zip.getInputStream(zip.getEntry('META-INF/MANIFEST.MF')))
+	if (tomlValue(mod, 'modId') != expected.addon_id || tomlValue(mod, 'version') != expected.version
+			|| manifest.mainAttributes.getValue('Implementation-Version') != expected.version
+			|| coreDependency == null || tomlValue(coreDependency, 'versionRange') != "[${expected.basalt_version},)") {
+		throw new GradleException('Addon Forge/NeoForge metadata does not match the configured version or core dependency')
+	}
+}
+
+String tomlValue(String text, String key) {
+	def match = text =~ /(?m)^\s*${java.util.regex.Pattern.quote(key)}\s*=\s*"([^"]*)"\s*$/
+	return match.find() ? match.group(1) : null
+}

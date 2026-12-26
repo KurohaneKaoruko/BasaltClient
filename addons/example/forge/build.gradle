@@ -1,0 +1,39 @@
+buildscript {
+	repositories {
+		maven { url = 'https://maven.minecraftforge.net/' }
+		mavenCentral()
+	}
+	dependencies {
+		classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.24'
+	}
+}
+
+apply plugin: 'net.minecraftforge.gradle'
+ext.basaltCoreProject = ':forge'
+ext.addonMinecraftVersion = '1.20.1'
+ext.javaRelease = 17
+apply from: rootProject.file('gradle/addon-conventions.gradle')
+
+minecraft {
+	mappings channel: 'official', version: addonMinecraftVersion
+	accessTransformer = basaltCore.file('src/main/resources/META-INF/accesstransformer.cfg')
+	runs {
+		client {
+			workingDirectory addonRunDirectory
+			args '--mixin.config', 'basalt-client-forge.mixins.json'
+			mods {
+				basaltclient { source basaltCore.sourceSets.main }
+				basaltexample { source sourceSets.main }
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "net.minecraftforge:forge:${project.forge_version}"
+	implementation project(basaltCoreProject)
+}
+
+tasks.named('jar') {
+	finalizedBy 'reobfJar'
+}

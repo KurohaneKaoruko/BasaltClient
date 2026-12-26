@@ -1,0 +1,40 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "mc.basalt.client.mixin.session",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftSessionAccess",
+    "CommonSessionAccess",
+    "HandshakeSessionAccess",
+    "ClientSessionAccess",
+    "LevelRendererSessionAccess",
+    "GameRendererSessionAccess",
+    "NetworkTagSessionAccess",
+    "DownloadedPacksSessionAccess",
+    "ServerPacksSessionAccess",
+    "FabricNetworkingSessionAccess",
+    "FabricCommonNetworkAddonSessionAccess",
+    "FabricCommonScheduleSessionMixin",
+    "FabricPlayReceiveSessionMixin",
+    "FabricPayloadSessionMixin",
+    "FabricRegistrySessionMixin",
+    "ConnectionSessionMixin",
+    "PacketUtilsSessionMixin",
+    "ClientTaskSessionMixin",
+    "HandshakeSessionMixin",
+    "ClientListenerSessionMixin",
+    "TagCollectorSessionMixin",
+    "CommonListenerSessionMixin",
+    "MinecraftSessionMixin",
+    "BackgroundParticleSessionMixin",
+    "BackgroundSoundSessionMixin",
+    "BackgroundGameRendererSessionMixin",
+    "BackgroundNarratorSessionMixin",
+    "BackgroundToastSessionMixin",
+    "LevelLoadStatusSessionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

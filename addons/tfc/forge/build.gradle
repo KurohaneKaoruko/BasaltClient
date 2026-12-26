@@ -1,0 +1,45 @@
+buildscript {
+	repositories {
+		maven { url = 'https://maven.minecraftforge.net/' }
+		mavenCentral()
+	}
+	dependencies {
+		classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.24'
+	}
+}
+
+apply plugin: 'net.minecraftforge.gradle'
+ext.basaltCoreProject = ':forge'
+ext.addonMinecraftVersion = '1.20.1'
+ext.javaRelease = 17
+apply from: rootProject.file('gradle/addon-conventions.gradle')
+apply from: '../testing.gradle'
+
+repositories {
+	maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+	maven { url = 'https://maven.blamejared.com'; content { includeGroup 'vazkii.patchouli' } }
+}
+
+minecraft {
+	mappings channel: 'official', version: addonMinecraftVersion
+	accessTransformer = basaltCore.file('src/main/resources/META-INF/accesstransformer.cfg')
+	runs {
+		client {
+			workingDirectory addonRunDirectory
+			args '--mixin.config', 'basalt-client-forge.mixins.json'
+			mods {
+				basaltclient { source basaltCore.sourceSets.main }
+				basalttfc { source sourceSets.main }
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "net.minecraftforge:forge:${project.forge_version}"
+	implementation project(basaltCoreProject)
+	implementation fg.deobf('maven.modrinth:terrafirmacraft:3.2.28')
+	runtimeOnly fg.deobf('vazkii.patchouli:Patchouli:1.20.1-81-FORGE')
+}
+
+tasks.named('jar') { finalizedBy 'reobfJar' }

@@ -1,0 +1,28 @@
+plugins {
+	id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+ext.basaltCoreProject = ':neoforge'
+ext.addonMinecraftVersion = project.minecraft_version
+ext.javaRelease = 21
+apply from: rootProject.file('gradle/addon-conventions.gradle')
+
+neoForge {
+	version = project.neoforge_version
+	mods {
+		basaltclient { sourceSet basaltCore.sourceSets.main }
+		basaltexample { sourceSet sourceSets.main }
+	}
+	runs {
+		client {
+			client()
+			gameDirectory = addonRunDirectory
+		}
+	}
+	// The core's mixins and client code need their existing access rules in dev runs too.
+	accessTransformers.from(basaltCore.file('src/main/resources/META-INF/accesstransformer.cfg'))
+}
+
+dependencies {
+	implementation project(basaltCoreProject)
+}

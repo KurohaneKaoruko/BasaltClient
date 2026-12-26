@@ -1,0 +1,11 @@
+plugins {
+	id 'base'
+}
+
+description = 'Basalt Client core across all supported loaders'
+
+['assemble', 'check', 'build'].each { lifecycle ->
+	tasks.named(lifecycle) {
+		dependsOn rootProject.coreTargets.collect { "${it}:${lifecycle}" }
+	}
+}

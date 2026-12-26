@@ -1,0 +1,64 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+}
+
+version = "${project.mod_version.toString().split('\\+', 2)[0]}+${project.fabric1201_minecraft_version}"
+base {
+	archivesName = "basalt-client-fabric-${project.fabric1201_minecraft_version}"
+}
+
+def clientRunDirectory = rootProject.file('dev/fabric1201/run')
+loom {
+	accessWidenerPath = file('src/main/resources/basalt-client.accesswidener')
+	runs {
+		configureEach {
+			runDir = clientRunDirectory.absolutePath
+		}
+	}
+}
+
+apply from: 'compatibility.gradle'
+
+sourceSets {
+	main {
+		java {
+			setSrcDirs(['src/main/java'])
+			srcDir tasks.named('prepareCommonSources')
+		}
+		resources {
+			srcDirs = ['src/main/resources', '../common/src/main/resources']
+		}
+	}
+}
+
+// Shared regression sources exercise Minecraft 1.21-only APIs and cannot run on Fabric 1.20.1.
+sourceSets.test.java.setSrcDirs([])
+
+tasks.named('regressionTest') {
+	enabled = false
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.fabric1201_minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.fabric1201_loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric1201_api_version}"
+}
+
+processResources {
+	inputs.property 'version', project.version
+	filesMatching('fabric.mod.json') {
+		expand 'version': inputs.properties.version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	inputs.dir('../common/src/main/java')
+	options.release = 17
+}
+
+jar {
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_basalt-client" }
+	}
+}

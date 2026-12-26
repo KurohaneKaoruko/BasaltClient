@@ -1,7 +1,7 @@
 # gradle
 
 .gradle/
-build/
+**/build/
 out/
 classes/
 
@@ -30,7 +30,10 @@ bin/
 
 # fabric
 
-run/
+**/run/
+
+# local development game data
+/dev/
 
 # local AI credentials, backups and temporary writes
 ai-credentials.json

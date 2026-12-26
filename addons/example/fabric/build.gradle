@@ -1,0 +1,28 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+}
+
+ext.basaltCoreProject = ':fabric'
+ext.addonMinecraftVersion = project.minecraft_version
+ext.javaRelease = 21
+apply from: rootProject.file('gradle/addon-conventions.gradle')
+
+loom {
+	mods {
+		'basalt-client' { sourceSet basaltCore.sourceSets.main }
+		basaltexample { sourceSet sourceSets.main }
+	}
+	runs {
+		configureEach {
+			runDir = addonRunDirectory.absolutePath
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${addonMinecraftVersion}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	implementation project(path: basaltCoreProject, configuration: 'namedElements')
+}

@@ -1,0 +1,40 @@
+plugins {
+	id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+ext.basaltCoreProject = ':neoforge'
+ext.addonMinecraftVersion = project.minecraft_version
+ext.javaRelease = 21
+apply from: rootProject.file('gradle/addon-conventions.gradle')
+apply from: '../testing.gradle'
+
+// ModDev keeps Minecraft out of the plain JavaExec runtime. The station factories link game classes.
+tasks.named('forgingTest', JavaExec) {
+    classpath += sourceSets.main.compileClasspath
+}
+
+repositories {
+	maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+	maven { url = 'https://maven.blamejared.com'; content { includeGroup 'vazkii.patchouli' } }
+}
+
+neoForge {
+	version = project.neoforge_version
+	mods {
+		basaltclient { sourceSet basaltCore.sourceSets.main }
+		basalttfc { sourceSet sourceSets.main }
+	}
+	runs {
+		client {
+			client()
+			gameDirectory = addonRunDirectory
+		}
+	}
+	accessTransformers.from(basaltCore.file('src/main/resources/META-INF/accesstransformer.cfg'))
+}
+
+dependencies {
+	implementation project(basaltCoreProject)
+	implementation 'maven.modrinth:terrafirmacraft:4.2.16'
+	runtimeOnly 'vazkii.patchouli:Patchouli:1.21.1-92-NEOFORGE'
+}

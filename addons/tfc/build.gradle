@@ -1,0 +1,16 @@
+plugins {
+	id 'base'
+}
+
+description = 'TerraFirmaCraft client helpers for Basalt'
+group = 'mc.basalt.addons'
+version = '0.3.0'
+ext.addonId = 'basalttfc'
+ext.addonName = 'Basalt TerraFirmaCraft'
+ext.addonArchiveName = 'basalt-addon-tfc'
+
+['assemble', 'check', 'build'].each { lifecycle ->
+	tasks.named(lifecycle) {
+		dependsOn childProjects.values().collect { "${it.path}:${lifecycle}" }
+	}
+}

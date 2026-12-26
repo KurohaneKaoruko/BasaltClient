@@ -1,0 +1,14 @@
+// Opt-in defaults shared by compiled targets, never by aggregator projects.
+apply plugin: 'java'
+
+def release = project.findProperty('javaRelease') ?: 21
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
+	sourceCompatibility = JavaVersion.toVersion(release)
+	targetCompatibility = JavaVersion.toVersion(release)
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = release as int
+}

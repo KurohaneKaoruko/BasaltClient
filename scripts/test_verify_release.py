@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from verify_release import release_version, verify_artifact, verify_properties
+from verify_release import (LOADERS, artifact_name, packaged_minecraft, packaged_version,
+                            release_loaders, release_version, source_directory, verify_artifact, verify_properties)
 
 
 class ReleaseValidationTests(unittest.TestCase):
@@ -14,14 +15,14 @@ class ReleaseValidationTests(unittest.TestCase):
         self.root = Path(self.temp.name)
 
     def artifact(self, loader, embedded_version=None, minecraft="1.21.1", fixture=False, manifest_version=None):
-        expected_version = "0.6.0+1.20.1" if loader == "forge" else "0.6.0+1.21.1"
+        expected_version = packaged_version(loader, "0.6.0+1.21.1")
         embedded_version = embedded_version or expected_version
-        path = self.root / f"basalt-client-{loader}-{expected_version}.jar"
+        path = self.root / artifact_name(loader, "0.6.0+1.21.1")
         with ZipFile(path, "w") as jar:
             jar.writestr("mc/basalt/client/BasaltClient.class", b"fixture")
             if fixture:
                 jar.writestr("mc/basalt/client/smoke/RuntimeSmokeTest.class", b"fixture")
-            if loader == "fabric":
+            if loader in ("fabric", "fabric1201"):
                 jar.writestr("fabric.mod.json", json.dumps({"id": "basalt-client", "version": embedded_version,
                                                            "depends": {"minecraft": f"~{minecraft}"}}))
             elif loader == "forge":
@@ -45,14 +46,15 @@ versionRange = "[{minecraft},1.22)"
         return path
 
     def test_accepts_matching_loader_metadata(self):
-        for loader in ("fabric", "neoforge", "forge"):
+        for loader in LOADERS:
             with self.subTest(loader=loader):
-                self.assertEqual(len(verify_artifact(self.artifact(loader), loader, "0.6.0+1.21.1", "1.21.1")), 64)
+                minecraft = packaged_minecraft(loader, "1.21.1")
+                self.assertEqual(len(verify_artifact(self.artifact(loader, minecraft=minecraft), loader, "0.6.0+1.21.1", "1.21.1")), 64)
 
     def test_rejects_old_jar_renamed_to_release_version(self):
-        for loader in ("fabric", "neoforge", "forge"):
+        for loader in LOADERS:
             with self.subTest(loader=loader), self.assertRaisesRegex(ValueError, "version mismatch"):
-                old_version = "0.5.0+1.20.1" if loader == "forge" else "0.5.0+1.21.1"
+                old_version = packaged_version(loader, "0.5.0+1.21.1")
                 verify_artifact(self.artifact(loader, old_version), loader, "0.6.0+1.21.1", "1.21.1")
 
     def test_checks_neoforge_manifest_indirection(self):
@@ -70,7 +72,7 @@ versionRange = "[{minecraft},1.22)"
             verify_artifact(path, "forge", "0.6.0+1.21.1", "1.21.1")
 
     def test_rejects_wrong_minecraft_version(self):
-        for loader in ("fabric", "neoforge"):
+        for loader in ("fabric", "fabric1201", "neoforge"):
             with self.subTest(loader=loader), self.assertRaisesRegex(ValueError, "Minecraft version mismatch"):
                 verify_artifact(self.artifact(loader, minecraft="1.21.4"), loader, "0.6.0+1.21.1", "1.21.1")
 
@@ -91,6 +93,39 @@ versionRange = "[{minecraft},1.22)"
         for tag in ("v0.6.0", "v0.6.0+1.21.1/other", "repair-v0.6.0", "v0.6.0+1.21.1\n"):
             with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, "Invalid release tag"):
                 release_version(tag)
+
+    def test_keeps_fabric_1201_artifact_name(self):
+        self.assertEqual(artifact_name("fabric1201", "0.6.0+1.21.1"),
+                         "basalt-client-fabric-1.20.1-0.6.0+1.20.1.jar")
+
+    def test_rejects_unknown_loader(self):
+        with self.assertRaisesRegex(ValueError, "Unknown loader"):
+            artifact_name("addon", "0.6.0+1.21.1")
+
+    def test_monorepo_checks_all_core_targets_not_addons(self):
+        (self.root / "core").mkdir()
+        (self.root / "addons/example").mkdir(parents=True)
+        self.assertEqual(source_directory(self.root), self.root / "core")
+        self.assertEqual(release_loaders(self.root), LOADERS)
+
+    def test_historical_two_loader_checkout_still_supported(self):
+        for loader in ("fabric", "neoforge"):
+            directory = self.root / loader
+            directory.mkdir()
+            (directory / "build.gradle").touch()
+        self.assertEqual(source_directory(self.root), self.root)
+        self.assertEqual(release_loaders(self.root), ("fabric", "neoforge"))
+
+    def test_rejects_directory_without_core_projects(self):
+        with self.assertRaisesRegex(ValueError, "No core loader projects"):
+            release_loaders(self.root)
+
+    def test_rejects_addon_classes_in_core_jar(self):
+        path = self.artifact("fabric")
+        with ZipFile(path, "a") as jar:
+            jar.writestr("mc/basalt/addons/example/ExampleAddon.class", b"fixture")
+        with self.assertRaisesRegex(ValueError, "Addon classes bundled"):
+            verify_artifact(path, "fabric", "0.6.0+1.21.1", "1.21.1")
 
 
 if __name__ == "__main__":
