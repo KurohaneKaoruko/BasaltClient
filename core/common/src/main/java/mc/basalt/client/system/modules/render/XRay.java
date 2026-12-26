@@ -3,7 +3,6 @@ package mc.basalt.client.system.modules.render;
 import mc.basalt.client.BasaltClient;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
-import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.event.events.Render3DEvent;
@@ -81,7 +80,6 @@ public class XRay extends Module {
         super.onDisable();
         boolean wasNative = nativeCulling;
         nativeCulling = false; BasaltClient.XRAY_ENABLED = false;
-        if (wasNative) restoreLight();
         resetScan();
         if (wasNative && mc.level != null && mc.levelRenderer != null) mc.levelRenderer.allChanged();
     }
@@ -93,9 +91,7 @@ public class XRay extends Module {
     private void refreshMode() {
         boolean useNative = XRayScanPolicy.nativeMode(mode.get(), hasAlternativeRenderer());
         boolean changed = useNative != nativeCulling;
-        if (nativeCulling && !useNative) restoreLight();
         nativeCulling = useNative; BasaltClient.XRAY_ENABLED = useNative;
-        if (useNative) BasaltClient.FULLBRIGHT_ENABLED = true;
         resetScan();
         if (changed && mc.level != null && mc.levelRenderer != null) mc.levelRenderer.allChanged();
     }
@@ -104,11 +100,6 @@ public class XRay extends Module {
         if (BasaltClient.PLATFORM == null) return true;
         return BasaltClient.PLATFORM.getLoadedMods().stream().anyMatch(mod ->
                 Set.of("sodium", "embeddium", "rubidium", "magnesium", "vintagium", "nvidium").contains(mod.id()));
-    }
-
-    private void restoreLight() {
-        Module fullbright = Modules.get().getByName("Fullbright");
-        BasaltClient.FULLBRIGHT_ENABLED = fullbright != null && fullbright.isEnabled();
     }
 
     private void rebuildOreSet() {

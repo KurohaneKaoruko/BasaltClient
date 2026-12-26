@@ -28,6 +28,6 @@ public class MixinLevelRenderer {
     @Inject(method = "getLightColor(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;)I",
             at = @At("HEAD"), cancellable = true)
     private static void basalt$fullbright(BlockAndTintGetter level, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
-        if (BasaltClient.FULLBRIGHT_ENABLED || BasaltClient.XRAY_ENABLED) cir.setReturnValue(0xF000F0);
+        if (BasaltClient.XRAY_ENABLED) cir.setReturnValue(0xF000F0);
     }
 }

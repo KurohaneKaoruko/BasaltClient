@@ -1,80 +1,53 @@
 package mc.basalt.client.system.modules.render;
 
 import mc.basalt.client.BasaltClient;
-import mc.basalt.client.event.annotations.EventHandler;
-import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.ModeSetting;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 
+/** Only the lightmap changes. User options, active effects and cached chunk lighting stay intact. */
 public class Fullbright extends Module {
-    private final ModeSetting mode = new ModeSetting("模式", "Gamma", "Gamma", "药水", "Luminance");
-
-    private Double originalGamma;
+    private enum Filter { OFF, GAMMA, NIGHT_VISION, WHITE }
+    private static volatile Filter active = Filter.OFF;
+    private final ModeSetting mode = new ModeSetting("模式", "Gamma", new String[]{"Gamma", "药水", "Luminance"},
+            null, value -> { if (isEnabled()) apply(value); });
 
     public Fullbright() {
-        super("Fullbright", "夜视", "无限夜视，三种模式。", Category.Render);
+        super("Fullbright", "夜视", "Gamma 提亮暗部，药水模拟夜视，Luminance 全亮。保留原有亮度和药效。", Category.Render);
         addSetting(mode);
     }
 
-    @Override
-    public void onEnable() {
-        super.onEnable();
-        if (mc.options != null) {
-            originalGamma = mc.options.gamma().get();
-        }
+    @Override public void onEnable() { apply(mode.get()); }
+    @Override public void onDisable() { active = Filter.OFF; }
+
+    private static void apply(String mode) {
+        active = switch (mode) {
+            case "Gamma" -> Filter.GAMMA;
+            case "药水" -> Filter.NIGHT_VISION;
+            case "Luminance" -> Filter.WHITE;
+            default -> Filter.OFF;
+        };
     }
 
-    @Override
-    public void onDisable() {
-        super.onDisable();
-        switch (mode.get()) {
-            case "Gamma" -> {
-                if (mc.options != null && originalGamma != null) {
-                    mc.options.gamma().set(originalGamma);
-                }
-            }
-            case "药水" -> {
-                if (mc.player != null) {
-                    mc.player.removeEffectNoUpdate(MobEffects.NIGHT_VISION);
-                }
-            }
-            case "Luminance" -> {
-                if (mc.levelRenderer != null) {
-                    mc.levelRenderer.allChanged();
-                }
-            }
+    /** Packed ABGR, one pass over the 16 x 16 lightmap. Native XRay takes precedence only while active. */
+    public static int lightColor(int color) {
+        Filter filter = active;
+        if (BasaltClient.XRAY_ENABLED || filter == Filter.WHITE) return color | 0xFFFFFF;
+        if (filter == Filter.OFF) return color;
+        int r = color & 255, g = color >>> 8 & 255, b = color >>> 16 & 255;
+        if (filter == Filter.GAMMA) {
+            r = brighten(r); g = brighten(g); b = brighten(b);
+        } else {
+            // Normalize the brightest channel like night vision, keeping the dimension's tint.
+            int max = Math.max(r, Math.max(g, b));
+            if (max == 0) return color | 0xFFFFFF;
+            r = r * 255 / max; g = g * 255 / max; b = b * 255 / max;
         }
-        originalGamma = null;
+        return color & 0xFF000000 | b << 16 | g << 8 | r;
     }
 
-    @EventHandler
-    public void onTick(TickEvent.Pre event) {
-        if (mc.player == null) return;
-
-        switch (mode.get()) {
-            case "Gamma" -> {
-                if (mc.options != null) {
-                    mc.options.gamma().set(1.0);
-                }
-            }
-            case "药水" -> {
-                Holder<net.minecraft.world.effect.MobEffect> nv =
-                        MobEffects.NIGHT_VISION;
-                MobEffectInstance inst = mc.player.getEffect(nv);
-                if (inst != null && inst.getDuration() < 420) {
-                    inst.update(new MobEffectInstance(MobEffects.NIGHT_VISION, 420, 0, true, false));
-                } else if (inst == null) {
-                    mc.player.addEffect(new MobEffectInstance(nv, 420, 0, true, false));
-                }
-            }
-            case "Luminance" -> {
-                BasaltClient.FULLBRIGHT_ENABLED = true;
-            }
-        }
+    private static int brighten(int channel) {
+        float dark = 1 - channel / 255f;
+        return Math.round(255 * (1 - dark * dark * dark * dark));
     }
 }

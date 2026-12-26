@@ -40,7 +40,7 @@ public final class Lang {
             Map.entry("ESP", "Highlights entities through walls."),
             Map.entry("Tracers", "Draws tracer lines from screen center."),
             Map.entry("Nametags", "Through-wall nametags with health info."),
-            Map.entry("Fullbright", "Permanent full brightness."),
+            Map.entry("Fullbright", "Brighten shadows, simulate night vision or use full light. Keeps your brightness and effects intact."),
             Map.entry("XRay", "Automatically uses ore markers with common performance renderers; choose vanilla culling, compatible outlines or filled markers."),
             Map.entry("Freecam", "Detached camera; your body stays put."),
             Map.entry("FluidVision", "Removes fluid fog and screen overlays to reveal the surroundings."),

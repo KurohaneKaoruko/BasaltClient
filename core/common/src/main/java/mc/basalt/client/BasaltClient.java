@@ -35,8 +35,7 @@ public final class BasaltClient {
     public static float TIMER = 1.0f;
     public static boolean FREECAM_ENABLED = false;
     public static boolean SAFEWALK_ENABLED = false;
-    public static boolean FULLBRIGHT_ENABLED = false;
-    public static boolean XRAY_ENABLED = false;
+    public static volatile boolean XRAY_ENABLED = false;
     public static boolean NOSLOW_ENABLED = false;
     public static boolean HITBOXES_ENABLED = false;
     public static float HITBOXES_VALUE = 0.0f;
