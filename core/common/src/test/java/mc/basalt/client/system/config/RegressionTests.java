@@ -728,6 +728,29 @@ public final class RegressionTests {
             check(!PresetManager.delete("挖矿"), "Deleting a missing preset reports failure");
 
             Path config = directory.resolve("basalt/config.json");
+            JsonObject absent = object("{\"key\":66,\"settings\":{\"number\":6,\"extra\":\"冶炼\"}}");
+            JsonObject optional = object("{\"modules\":{\"BadAddon\":false,\"DisableDeadMobTargeting\":{}}}");
+            optional.getAsJsonObject("modules").add("OptionalAddon", absent);
+            JsonFileStore.write(config, optional);
+            ConfigManager.load(config);
+            JsonObject preservedModules = ConfigManager.captureModules();
+            check(absent.equals(preservedModules.get("OptionalAddon")) && !preservedModules.has("BadAddon")
+                            && !preservedModules.has("DisableDeadMobTargeting"),
+                    "An absent addon keeps its complete configuration across saves without reviving deleted modules");
+            check(!ModuleConfig.capture().has("OptionalAddon"), "Absent addons do not leak into presets");
+            TestModule addon = new TestModule("OptionalAddon");
+            registry.add(addon);
+            try {
+                ModuleConfig.loadConfig(preservedModules, List.of(addon));
+                check(addon.number.get() == 6 && addon.getKey() == 66, "Late registration can restore preserved settings");
+                addon.number.set(7.0);
+                check(ConfigManager.captureModules().getAsJsonObject("OptionalAddon").getAsJsonObject("settings")
+                                .get("number").getAsInt() == 7, "Live addon values supersede the preserved snapshot");
+            } finally {
+                registry.remove(addon);
+            }
+            ConfigManager.load(directory.resolve("new-profile.json"));
+            check(!ConfigManager.captureModules().has("OptionalAddon"), "New configurations cannot inherit an absent addon");
             JsonFileStore.write(config, object("{\"modules\":{\"First\":{\"enabled\":false,\"settings\":{\"number\":2}}},"
                     + "\"theme\":{\"rainbowSpeed\":\"invalid\",\"rainbow\":true,\"language\":\"en\","
                     + "\"onlyEnabledModules\":true,\"moduleTooltips\":false,\"categoryCounts\":false,"

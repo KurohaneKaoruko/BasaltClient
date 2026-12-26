@@ -20,6 +20,8 @@ import java.util.function.Consumer;
 
 public class ConfigManager {
     private static boolean savingBlocked;
+    // Optional addons can be absent for a whole session or register after the first save.
+    private static final JsonObject absentModules = new JsonObject();
 
     /** 通过 Platform 抽象获取游戏目录（Fabric / NeoForge 通用）。 */
     private static Path configFile() {
@@ -31,7 +33,7 @@ public class ConfigManager {
             return;
         }
         JsonObject json = new JsonObject();
-        json.add("modules", ModuleConfig.capture());
+        json.add("modules", captureModules());
 
         ThemeManager theme = ThemeManager.get();
         JsonObject themeJson = new JsonObject();
@@ -97,8 +99,28 @@ public class ConfigManager {
         }
     }
 
+    static JsonObject captureModules() {
+        JsonObject current = ModuleConfig.capture();
+        absentModules.entrySet().forEach(entry -> {
+            if (!current.has(entry.getKey())) current.add(entry.getKey(), entry.getValue().deepCopy());
+        });
+        return current;
+    }
+
+    private static void loadModuleStates(JsonObject states) {
+        states.entrySet().forEach(entry -> {
+            String name = entry.getKey();
+            if (!name.isBlank() && entry.getValue().isJsonObject() && !name.equals("DisableDeadMobTargeting")
+                    && Modules.get().getByName(name) == null) {
+                absentModules.add(name, entry.getValue());
+            }
+        });
+        ModuleConfig.loadConfig(states);
+    }
+
     static void load(Path file) {
         savingBlocked = false;
+        absentModules.entrySet().clear();
         if (Files.notExists(file)) {
             restoreAiModels(new JsonObject(), file);
             return;
@@ -119,7 +141,7 @@ public class ConfigManager {
         try {
             restoreAiModels(json, file);
             read(json, "aiPlayers", value -> ((AIPlayer) Modules.get().getByName("AIPlayer")).restoreSessions(ConfigValues.object(value)));
-            read(json, "modules", value -> ModuleConfig.loadConfig(ConfigValues.object(value)));
+            read(json, "modules", value -> loadModuleStates(ConfigValues.object(value)));
             read(json, "theme", value -> loadTheme(ConfigValues.object(value)));
             read(json, "hud", value -> loadHud(ConfigValues.object(value)));
         } finally {
