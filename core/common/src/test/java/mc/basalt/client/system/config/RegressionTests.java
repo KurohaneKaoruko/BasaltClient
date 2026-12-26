@@ -555,10 +555,10 @@ public final class RegressionTests {
         check(HotbarSelection.canHarvest(ItemStack.EMPTY, Blocks.DIRT.defaultBlockState()), "Blocks without a tool requirement allow hand harvesting");
         for (var block : List.of(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.NETHER_GOLD_ORE,
                 Blocks.NETHER_QUARTZ_ORE, Blocks.ANCIENT_DEBRIS)) {
-            check(AutoMine.isOre(block.defaultBlockState()), "Recognize a vanilla ore without a name substring: " + block);
+            check(AutoMine.isOre(block.defaultBlockState()) && XRay.isOre(block), "Recognize a vanilla ore without a name substring: " + block);
         }
         for (var block : List.of(Blocks.SPORE_BLOSSOM, Blocks.DIAMOND_BLOCK, Blocks.IRON_BLOCK, Blocks.STONE)) {
-            check(!AutoMine.isOre(block.defaultBlockState()), "Ore-only mining excludes decorative and storage blocks: " + block);
+            check(!AutoMine.isOre(block.defaultBlockState()) && !XRay.isOre(block), "Ore-only mining excludes decorative and storage blocks: " + block);
         }
     }
 
@@ -614,6 +614,16 @@ public final class RegressionTests {
         for (var block : List.of(Blocks.BEDROCK, Blocks.CHEST, Blocks.WATER, Blocks.CRAFTING_TABLE, Blocks.AIR, Blocks.TORCH))
             check(!ScaffoldPlacement.canReplaceFloor(new TestBlocks(Map.of(target, block.defaultBlockState())), target, hotbar.get(5)), "Protected floor: " + block);
         check(TreeHarvest.isTrunk(Blocks.OAK_LOG.defaultBlockState()), "Recognize oak trunk");
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            var log = Blocks.OAK_LOG.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, axis);
+            check(TreeHarvest.upright(log) == (axis == Direction.Axis.Y), "Only upright logs are tree targets: " + axis);
+        }
+        for (var soil : List.of(Blocks.FARMLAND, Blocks.SOUL_SAND)) {
+            var shape = soil.defaultBlockState().getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            double y = mc.basalt.client.system.modules.world.AutoReplantPolicy.soilAim(shape);
+            BlockHitResult hit = shape.clip(new Vec3(0.5, 2.6, 0.5), new Vec3(0.5, y, 0.5), BlockPos.ZERO);
+            check(hit != null && hit.getDirection() == Direction.UP, "Replant ray reaches the real soil surface: " + soil);
+        }
         for (var block : List.of(Blocks.STRIPPED_OAK_LOG, Blocks.OAK_WOOD, Blocks.OAK_PLANKS, Blocks.CHEST, Blocks.STONE))
             check(!TreeHarvest.isTrunk(block.defaultBlockState()), "Avoid construction material: " + block);
         check(TreeHarvest.naturalLeaves(Blocks.OAK_LEAVES.defaultBlockState()), "Natural canopy accepted");

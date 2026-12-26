@@ -56,7 +56,7 @@ public final class Lang {
             Map.entry("AutoDoor", "Opens doors and trap doors automatically."),
             Map.entry("AutoMount", "Auto-mounts rideable entities nearby."),
             Map.entry("AutoNametag", "Names namable entities with held name tag."),
-            Map.entry("Nuker", "Breaks blocks in a configurable radius."),
+            Map.entry("Nuker", "Breaks reachable blocks. In same-type mode aim at a block to select it. Switch modes or restart to choose again."),
             Map.entry("LiquidFiller", "Auto-fills liquids with blocks in range."),
             Map.entry("BonemealAura", "Uses bone meal on crops and saplings."),
             Map.entry("AutoFish", "Reels and recasts fishing rod automatically."),

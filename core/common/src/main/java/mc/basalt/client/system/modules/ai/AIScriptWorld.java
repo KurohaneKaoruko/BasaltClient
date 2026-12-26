@@ -1,13 +1,10 @@
 package mc.basalt.client.system.modules.ai;
 
-import mc.basalt.client.system.modules.player.AutoMine;
+import mc.basalt.client.utils.OreBlocks;
 import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -15,7 +12,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,7 +25,6 @@ import java.util.List;
 
 /** Read only; call exclusively on the owning server thread or the bound account's client context. */
 final class AIScriptWorld {
-    private static final TagKey<Block> FORGE_ORES = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("forge", "ores"));
     private AIScriptWorld() { }
 
     static String unsafe(Level level, Player player, Vec3 origin, double radius) {
@@ -268,7 +263,7 @@ final class AIScriptWorld {
         }
         return best;
     }
-    static boolean isOre(BlockState state) { return AutoMine.isOre(state) || state.is(FORGE_ORES); }
+    static boolean isOre(BlockState state) { return OreBlocks.isOre(state); }
     private static boolean visible(Level level, Player player, BlockPos target) {
         if (!rayLoaded(level, player.getEyePosition(), Vec3.atCenterOf(target))) return false;
         BlockHitResult hit = level.clip(new ClipContext(player.getEyePosition(), Vec3.atCenterOf(target), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player));

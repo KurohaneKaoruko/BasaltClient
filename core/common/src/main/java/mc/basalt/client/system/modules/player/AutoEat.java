@@ -7,6 +7,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.utils.HotbarSelection;
+import mc.basalt.client.utils.InstantItemUse;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.food.FoodProperties;
@@ -68,7 +69,7 @@ public class AutoEat extends Module {
                 foodSlot = slot;
             }
             mc.options.keyUse.setDown(true);
-        } else if (needFood && mc.screen == null && !mc.player.isUsingItem() && !mc.options.keyUse.isDown()) {
+        } else if (needFood && InstantItemUse.canInteract(mc) && !mc.options.keyUse.isDown() && !mc.options.keyAttack.isDown()) {
             int slot = findFoodSlot();
             if (slot == -1) {
                 return;

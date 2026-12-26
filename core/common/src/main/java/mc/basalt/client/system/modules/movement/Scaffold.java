@@ -132,14 +132,13 @@ public class Scaffold extends Module {
         targets = creative ? List.of(mc.player.blockPosition().below())
                 : ScaffoldPlacement.targets(mc.player.getX(), feetY, mc.player.getZ(), offset.get().intValue(), layers.get().intValue());
         if (mc.screen != null) {
-            status = "界面打开时暂停";
             return;
         }
         if (!mc.player.mayBuild() || mc.player.isSpectator() || !mc.player.isAlive()) {
             status = "当前模式无法放置";
             return;
         }
-        if (mc.player.isUsingItem()) {
+        if (!InstantItemUse.canInteract(mc) || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()) {
             status = "使用物品时暂停";
             return;
         }

@@ -7,6 +7,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Crop support and interaction guards shared with regression checks. */
 public final class AutoReplantPolicy {
@@ -47,5 +49,10 @@ public final class AutoReplantPolicy {
     public static boolean isBetterTarget(double candidateDistanceSquared, double currentDistanceSquared) {
         return Double.isFinite(candidateDistanceSquared) && candidateDistanceSquared >= 0
                 && (Double.isInfinite(currentDistanceSquared) || candidateDistanceSquared < currentDistanceSquared);
+    }
+
+    /** End the ray just inside the soil, including short farmland and soul sand shapes. */
+    public static double soilAim(VoxelShape shape) {
+        return shape.max(Direction.Axis.Y) - 0.01;
     }
 }

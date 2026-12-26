@@ -4,13 +4,10 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
-import mc.basalt.client.system.modules.Modules;
-import mc.basalt.client.system.modules.ai.AIControl;
-import mc.basalt.client.system.modules.combat.Killaura;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.utils.HotbarSelection;
-import mc.basalt.client.utils.InstantItemUse;
+import mc.basalt.client.utils.BlockAutomation;
 import mc.basalt.client.utils.TreeHarvest;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -41,27 +38,17 @@ public final class AutoTree extends Module {
 
     @Override public void onDisable() { stop(); wait = 0; }
 
-    public static boolean mining() {
-        return Modules.initialized() && Modules.get().getByName("AutoTree") instanceof AutoTree tree
-                && tree.isEnabled() && tree.target != null && tree.owner == tree.mc.player;
-    }
-
     private void stop() {
+        BlockAutomation.release(mc, this);
         if (owner != null && owner == mc.player && mc.gameMode != null) {
-            if (target != null && mc.gameMode.isDestroying()) mc.gameMode.stopDestroyBlock();
             if (original >= 0 && mc.player.getInventory().selected == selected) HotbarSelection.selectSlot(mc, original);
         }
         owner = null; target = null; log = null; original = selected = -1; elapsed = 0;
     }
 
-    @EventHandler(priority = -20)
+    @EventHandler(priority = -5)
     public void tick(TickEvent.Pre event) {
-        if (mc.player == null || mc.gameMode == null || mc.level == null || mc.screen != null
-                || !mc.player.isAlive() || !mc.player.mayBuild() || mc.player.isSpectator() || mc.player.isPassenger()
-                || mc.player.isUsingItem() || mc.options.keyUse.isDown() || mc.options.keyAttack.isDown()
-                || mc.player.containerMenu != mc.player.inventoryMenu || !mc.player.inventoryMenu.getCarried().isEmpty()
-                || AIControl.isMouseDetached() || AIControl.isMiningActive() || Killaura.isCombatActive()
-                || InstantItemUse.moduleEnabled("Freecam") || InstantItemUse.moduleEnabled("Blink")) {
+        if (!BlockAutomation.canWork(mc, this)) {
             stop(); return;
         }
         if (owner != null && (owner != mc.player || mc.player.getInventory().selected != selected)) {
@@ -71,8 +58,9 @@ public final class AutoTree extends Module {
         double reach = Math.min(mc.player.blockInteractionRange(), range.get());
         if (target == null) {
             if (mc.gameMode.isDestroying()) return;
-            int slot = axeSlot();
-            if (slot < 0 || (target = findLog(reach)) == null) { stop(); wait = 5; return; }
+            if (axeSlot(null) < 0 || (target = findLog(reach)) == null) { stop(); wait = 5; return; }
+            int slot = axeSlot(mc.level.getBlockState(target));
+            if (slot < 0) { stop(); wait = 5; return; }
             owner = mc.player;
             original = owner.getInventory().selected;
             selected = slot;
@@ -80,20 +68,25 @@ public final class AutoTree extends Module {
             HotbarSelection.selectSlot(mc, slot);
         }
         BlockHitResult hit = visible(target, reach);
-        if (hit == null || !mc.level.getBlockState(target).is(log) || !usableAxe(mc.player.getMainHandItem())
-                || ++elapsed > 400 || !mc.gameMode.continueDestroyBlock(target, hit.getDirection())) {
+        if (hit == null || !mc.level.getBlockState(target).is(log) || !TreeHarvest.upright(mc.level.getBlockState(target))
+                || !usableAxe(mc.player.getMainHandItem()) || !mc.player.hasCorrectToolForDrops(mc.level.getBlockState(target))
+                || ++elapsed > 400 || !BlockAutomation.mine(mc, this, target, hit.getDirection())) {
             stop(); wait = 4; return;
         }
         mc.player.swing(InteractionHand.MAIN_HAND);
         if (!mc.level.getBlockState(target).is(log)) { stop(); wait = 2; }
     }
 
-    private int axeSlot() {
-        if (usableAxe(mc.player.getMainHandItem())) return mc.player.getInventory().selected;
+    private int axeSlot(BlockState state) {
+        if (suitable(mc.player.getMainHandItem(), state)) return mc.player.getInventory().selected;
         if (switchAxe.get()) for (int slot = 0; slot < 9; slot++) {
-            if (usableAxe(mc.player.getInventory().getItem(slot))) return slot;
+            if (suitable(mc.player.getInventory().getItem(slot), state)) return slot;
         }
         return -1;
+    }
+
+    private boolean suitable(ItemStack item, BlockState state) {
+        return usableAxe(item) && (state == null || HotbarSelection.canHarvest(item, state));
     }
 
     private boolean usableAxe(ItemStack item) {
@@ -108,9 +101,10 @@ public final class AutoTree extends Module {
         for (BlockPos p : BlockPos.betweenClosed(base.offset(-r, -2, -r), base.offset(r, r + 1, r))) {
             if (!mc.level.hasChunkAt(p) || mc.level.isOutsideBuildHeight(p)) continue;
             BlockState state = mc.level.getBlockState(p);
-            if (state.isAir() || !TreeHarvest.isTrunk(state)) continue;
+            if (state.isAir() || !TreeHarvest.upright(state) || TreeHarvest.isTrunk(mc.level.getBlockState(p.below()))) continue;
             double distance = mc.player.distanceToSqr(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
-            if (distance >= score || visible(p, reach) == null || leaves.get() && !TreeHarvest.hasCanopy(mc.level, p, state.getBlock())) continue;
+            if (distance >= score || axeSlot(state) < 0 || visible(p, reach) == null
+                    || leaves.get() && !TreeHarvest.hasCanopy(mc.level, p, state.getBlock())) continue;
             score = distance;
             best = p.immutable();
         }

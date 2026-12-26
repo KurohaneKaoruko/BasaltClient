@@ -4,7 +4,7 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
-import mc.basalt.client.system.modules.combat.Killaura;
+import mc.basalt.client.utils.BlockAutomation;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.utils.HotbarSelection;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,8 +21,7 @@ public class AutoTool extends Module {
 
     @EventHandler(priority = -10)
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.screen != null || mc.player.isUsingItem()
-                || mc.options.keyUse.isDown() || Killaura.isCombatActive()) {
+        if (!BlockAutomation.canUseTools(mc) || BlockAutomation.preservesBreak(mc)) {
             return;
         }
 
@@ -36,7 +35,7 @@ public class AutoTool extends Module {
         }
 
         BlockState state = mc.level.getBlockState(hit.getBlockPos());
-        if (state.isAir()) {
+        if (state.isAir() || state.getDestroySpeed(mc.level, hit.getBlockPos()) < 0) {
             return;
         }
 

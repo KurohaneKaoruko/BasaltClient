@@ -6,7 +6,7 @@ import mc.basalt.client.agent.LocalAgentService;
 import mc.basalt.client.system.config.ConfigManager;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.system.modules.player.AutoMine;
-import mc.basalt.client.system.modules.world.AutoTree;
+import mc.basalt.client.utils.BlockAutomation;
 import mc.basalt.client.system.modules.player.AutoEat;
 import mc.basalt.client.system.modules.ai.AIControl;
 import mc.basalt.client.system.modules.ai.AILocalControl;
@@ -34,8 +34,8 @@ public class MixinMinecraft {
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
-    private void basalt$preserveAiMining(boolean held, CallbackInfo ci) {
-        if (AIControl.isMiningActive() || AutoTree.mining()) ci.cancel();
+    private void basalt$preserveMining(boolean held, CallbackInfo ci) {
+        if (AIControl.isMiningActive() || BlockAutomation.preservesBreak(Minecraft.getInstance())) ci.cancel();
     }
 
     @ModifyVariable(method = "continueAttack", at = @At("HEAD"), argsOnly = true)

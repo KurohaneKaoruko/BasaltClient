@@ -1,6 +1,7 @@
 package mc.basalt.client.utils;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -33,6 +34,11 @@ public final class TreeHarvest {
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return !path.contains("stripped") && (path.startsWith("wood/log/") || path.endsWith("_log") || path.endsWith("_stem"))
                 && (state.is(BlockTags.LOGS) || path.startsWith("wood/log/") || state.getBlock() instanceof RotatedPillarBlock);
+    }
+
+    public static boolean upright(BlockState state) {
+        return isTrunk(state) && (!state.hasProperty(BlockStateProperties.AXIS)
+                || state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y);
     }
 
     public static boolean naturalLeaves(BlockState state) {

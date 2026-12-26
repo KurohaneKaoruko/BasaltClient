@@ -3,6 +3,7 @@ package mc.basalt.client.utils;
 import mc.basalt.client.system.modules.Modules;
 import mc.basalt.client.session.SessionIsolation;
 import mc.basalt.client.system.modules.ai.AIControl;
+import mc.basalt.client.system.modules.ai.AILocalControl;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -16,10 +17,15 @@ public final class InstantItemUse {
     }
 
     public static boolean canInteract(Minecraft client) {
+        return canControl(client) && !client.gameMode.isDestroying();
+    }
+
+    /** Same input ownership rules for starting an interaction and continuing a block break. */
+    public static boolean canControl(Minecraft client) {
         return client != null && client.isSameThread() && client.player != null && client.level != null
                 && client.gameMode != null && client.getConnection() != null && client.screen == null
                 && client.player.isAlive() && !client.player.isSpectator() && !client.player.isPassenger()
-                && !client.player.isUsingItem() && !client.gameMode.isDestroying()
+                && !client.player.isUsingItem() && !AILocalControl.active() && !AIControl.isMiningActive()
                 && client.player.containerMenu == client.player.inventoryMenu
                 && client.player.inventoryMenu.getCarried().isEmpty() && !AIControl.isMouseDetached()
                 && !SessionIsolation.isBackgroundContext()

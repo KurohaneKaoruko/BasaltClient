@@ -4,7 +4,7 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
-import mc.basalt.client.system.modules.ai.AIControl;
+import mc.basalt.client.utils.BlockAutomation;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.utils.HotbarSelection;
@@ -37,7 +37,8 @@ public class AutoReplant extends Module {
     private int originalSlot = -1;
     private int autoSelectedSlot = -1;
     private int lastObservedSlot = -1;
-    private boolean manualOverride;
+    private int manualPause;
+    private int harvestTicks;
 
     public AutoReplant() {
         super("AutoReplant", "自动补种", "依次收割并补种附近可见且可达的成熟作物。", Category.World);
@@ -64,7 +65,7 @@ public class AutoReplant extends Module {
         pendingPlantPos = null;
         pendingPlantPlan = null;
         pendingWaitTicks = 0;
-        manualOverride = false;
+        manualPause = 0;
         super.onDisable();
     }
 
@@ -81,7 +82,8 @@ public class AutoReplant extends Module {
             pendingPlantPlan = null;
             pendingWaitTicks = 0;
             timer = 0;
-            manualOverride = false;
+            manualPause = 0;
+            lastObservedSlot = -1;
             activeLevel = mc.level;
         }
         if (selectionPlayer != null && selectionPlayer != mc.player) {
@@ -89,13 +91,14 @@ public class AutoReplant extends Module {
             originalSlot = -1;
             selectionPlayer = null;
             lastObservedSlot = -1;
-            manualOverride = false;
+            manualPause = 0;
             stopHarvesting();
             clearPendingPlant();
         }
         detectManualHotbarChange();
 
-        if (!canAct()) {
+        if (manualPause > 0) manualPause--;
+        if (manualPause > 0 || !BlockAutomation.canWork(mc, this)) {
             stopHarvesting();
             restoreAutoSelectedSlot();
             return;
@@ -116,16 +119,6 @@ public class AutoReplant extends Module {
         startNearestHarvest();
     }
 
-    private boolean canAct() {
-        return mc.player != null && mc.level != null && mc.gameMode != null
-                && mc.screen == null && mc.player.isAlive() && !mc.player.isDeadOrDying()
-                && !mc.player.isSpectator() && mc.player.mayBuild()
-                && mc.player.containerMenu == mc.player.inventoryMenu
-                && mc.player.inventoryMenu.getCarried().isEmpty()
-                && !mc.player.isUsingItem() && !mc.options.keyUse.isDown() && !mc.options.keyAttack.isDown()
-                && !AIControl.isMouseDetached() && !manualOverride;
-    }
-
     private void startNearestHarvest() {
         BlockPos center = mc.player.blockPosition();
         int radius = (int) Math.ceil(range.get());
@@ -137,6 +130,7 @@ public class AutoReplant extends Module {
 
         for (BlockPos scanPos : BlockPos.betweenClosed(
                 center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius))) {
+            if (!inBounds(scanPos)) continue;
             BlockState state = mc.level.getBlockState(scanPos);
             AutoReplantPolicy.CropPlan plan = AutoReplantPolicy.cropPlan(state.getBlock());
             if (plan == null || !AutoReplantPolicy.isMature(state)) continue;
@@ -157,17 +151,19 @@ public class AutoReplant extends Module {
         if (closestPos == null || closestPlan == null || closestHit == null) return;
         harvestingPos = closestPos;
         harvestingPlan = closestPlan;
+        harvestTicks = 0;
         continueHarvesting(closestHit);
     }
 
     private void continueHarvesting() {
         if (harvestingPos == null || harvestingPlan == null) return;
+        if (!inBounds(harvestingPos)) { stopHarvesting(); return; }
         BlockState state = mc.level.getBlockState(harvestingPos);
         if (state.isAir()) {
             queueReplant();
             return;
         }
-        if (AutoReplantPolicy.cropPlan(state.getBlock()) == null || !AutoReplantPolicy.isMature(state)) {
+        if (!state.is(harvestingPlan.crop()) || !AutoReplantPolicy.isMature(state) || !hasSeedAvailable(harvestingPlan.seed())) {
             stopHarvesting();
             return;
         }
@@ -182,15 +178,19 @@ public class AutoReplant extends Module {
     }
 
     private void continueHarvesting(BlockHitResult hit) {
-        if (mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection())) {
-            mc.player.swing(InteractionHand.MAIN_HAND);
+        if (++harvestTicks > 100 || !BlockAutomation.mine(mc, this, hit.getBlockPos(), hit.getDirection())) {
+            stopHarvesting();
+            timer = 10;
+            return;
         }
+        mc.player.swing(InteractionHand.MAIN_HAND);
         if (harvestingPos != null && mc.level.getBlockState(harvestingPos).isAir()) {
             queueReplant();
         }
     }
 
     private void queueReplant() {
+        BlockAutomation.release(mc, this);
         pendingPlantPos = harvestingPos;
         pendingPlantPlan = harvestingPlan;
         pendingWaitTicks = 20;
@@ -201,7 +201,7 @@ public class AutoReplant extends Module {
     private void tryPlantPendingCrop() {
         BlockPos cropPos = pendingPlantPos;
         AutoReplantPolicy.CropPlan plan = pendingPlantPlan;
-        if (cropPos == null || plan == null) {
+        if (cropPos == null || plan == null || !inBounds(cropPos) || !inBounds(cropPos.below())) {
             clearPendingPlant();
             return;
         }
@@ -226,7 +226,7 @@ public class AutoReplant extends Module {
         }
 
         InteractionHand hand = matchingSeedHand(plan.seed());
-        if (hand == null && autoSwitch.get() && !manualOverride) {
+        if (hand == null && autoSwitch.get()) {
             int slot = findSeedSlot(plan.seed());
             if (slot >= 0) {
                 if (selectSeedSlot(slot)) hand = InteractionHand.MAIN_HAND;
@@ -254,14 +254,20 @@ public class AutoReplant extends Module {
         clearPendingPlant();
     }
 
+    private boolean inBounds(BlockPos pos) {
+        return !mc.level.isOutsideBuildHeight(pos) && mc.level.hasChunkAt(pos) && mc.level.getWorldBorder().isWithinBounds(pos);
+    }
+
     private BlockHitResult visibleBlockHit(BlockPos pos, double reach) {
         return visibleBlockHit(pos, reach,
                 new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5), false);
     }
 
     private BlockHitResult visibleTopFaceHit(BlockPos pos, double reach) {
+        var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        if (shape.isEmpty()) return null;
         return visibleBlockHit(pos, reach,
-                new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5), true);
+                new Vec3(pos.getX() + 0.5, pos.getY() + AutoReplantPolicy.soilAim(shape), pos.getZ() + 0.5), true);
     }
 
     private BlockHitResult visibleBlockHit(BlockPos pos, double reach, Vec3 target, boolean requireTopFace) {
@@ -288,7 +294,7 @@ public class AutoReplant extends Module {
 
     private boolean hasSeedAvailable(Item seed) {
         return matchingSeedHand(seed) != null
-                || autoSwitch.get() && !manualOverride && findSeedSlot(seed) >= 0;
+                || autoSwitch.get() && findSeedSlot(seed) >= 0;
     }
 
     private boolean selectSeedSlot(int slot) {
@@ -313,9 +319,9 @@ public class AutoReplant extends Module {
         lastObservedSlot = selected;
         if (moduleSelection) return;
 
-        manualOverride = true;
+        // Yield to the user's slot change, then resume without discarding a pending replant.
+        manualPause = 13;
         stopHarvesting();
-        clearPendingPlant();
         restoreAutoSelectedSlot();
     }
 
@@ -331,7 +337,7 @@ public class AutoReplant extends Module {
     }
 
     private void stopHarvesting() {
-        if (harvestingPos != null && mc.gameMode != null) mc.gameMode.stopDestroyBlock();
+        BlockAutomation.release(mc, this);
         harvestingPos = null;
         harvestingPlan = null;
     }
@@ -353,6 +359,6 @@ public class AutoReplant extends Module {
         timer = 0;
         activeLevel = null;
         lastObservedSlot = -1;
-        manualOverride = false;
+        manualPause = 0;
     }
 }
