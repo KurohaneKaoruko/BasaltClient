@@ -19,11 +19,11 @@ Basalt-Client/
 │   │   ├── forge/
 │   │   ├── neoforge/
 │   │   └── build.gradle     附属版本与元数据、聚合任务
-│   ├── tfc/                 群峦传说自动打铁附属
-│   │   ├── common/          最短路径规划、控制器与共享测试
-│   │   ├── forge/           TFC 3.2.30 / Minecraft 1.20.1
+│   ├── tfc/                 群峦传说附属
+│   │   ├── common/          打铁、削制、设备脚本和共享测试
+│   │   ├── forge/           TFC 3.2.28 / Minecraft 1.20.1
 │   │   ├── neoforge/        TFC 4.2.16 / Minecraft 1.21.1
-│   │   └── build.gradle     独立版本 0.1.0
+│   │   └── build.gradle     附属版本和元数据
 │   └── build.gradle         所有附属的聚合任务
 ├── gradle/
 │   ├── java-conventions.gradle

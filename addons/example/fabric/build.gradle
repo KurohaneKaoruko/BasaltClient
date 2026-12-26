@@ -14,7 +14,7 @@ loom {
 	}
 	runs {
 		configureEach {
-			runDir = addonRunDirectory.absolutePath
+			runDir = project.relativePath(addonRunDirectory)
 		}
 	}
 }

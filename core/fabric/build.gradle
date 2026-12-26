@@ -12,7 +12,7 @@ loom {
 	accessWidenerPath = file("src/main/resources/basalt-client.accesswidener")
 	runs {
 		configureEach {
-			runDir = clientRunDirectory.absolutePath
+			runDir = project.relativePath(clientRunDirectory)
 		}
 	}
 }
