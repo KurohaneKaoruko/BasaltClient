@@ -41,12 +41,13 @@ def substitutions = [
 	'minecraft.player.canInteractWithBlock(target, minecraft.player.blockInteractionRange())': 'canReach(minecraft.player, target)',
 	'minecraft.player.canInteractWithBlock(miningPosition, minecraft.player.blockInteractionRange())': 'canReach(minecraft.player, miningPosition)',
 	'mc.player.blockInteractionRange()': 'blockReach(mc.player)',
+	'mc.player.entityInteractionRange()': 'entityReach(mc.player)',
+	'stack.has(DataComponents.CUSTOM_NAME)': 'stack.hasCustomHoverName()',
 	'MC.player.blockInteractionRange()': 'blockReach(MC.player)',
 	'minecraft.player.blockInteractionRange()': 'blockReach(minecraft.player)',
 	'minecraft.player.canInteractWithEntity(entity, 3.5)': 'canReach(minecraft.player, entity)',
 	'w.setHeight(Math.max(w.getHeight(), BTN_H));': '((AbstractWidgetHeightAccess) w).basalt$setHeight(Math.max(w.getHeight(), BTN_H));',
 	'import net.minecraft.client.gui.components.AbstractWidget;': 'import net.minecraft.client.gui.components.AbstractWidget;\nimport mc.basalt.client.mixin.AbstractWidgetHeightAccess;',
-	'Holder<net.minecraft.world.effect.MobEffect> nv': 'net.minecraft.world.effect.MobEffect nv',
 	'mc.level.addEntity(fakePlayer)': 'mc.level.addPlayer(fakePlayer.getId(), fakePlayer)',
 	'BufferBuilder buffer = Tesselator.getInstance()': 'BufferBuilder buffer = Tesselator.getInstance().getBuilder();\n        buffer',
 	'buffer.build()': 'buffer.end()',
@@ -79,6 +80,7 @@ tasks.register('prepareCommonSources', Sync) {
 			substitutions.each { original, replacement -> line = line.replace(original, replacement) }
 			if (line.startsWith('package mc.basalt.client.')) {
 				line += '\nimport static mc.basalt.client.system.modules.tweaks.FabricReach.blockReach;'
+				line += '\nimport static mc.basalt.client.system.modules.tweaks.FabricReach.entityReach;'
 				line += '\nimport static mc.basalt.client.system.modules.tweaks.FabricReach.canReach;'
 			}
 			line

@@ -5,6 +5,10 @@ import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.utils.InstantItemUse;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 
 public class AutoNametag extends Module {
     private final DoubleSetting range = new DoubleSetting("范围", 3.5, 1.0, 6.0, 0.1);
@@ -24,8 +28,9 @@ public class AutoNametag extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
-        if (!mc.player.getMainHandItem().is(net.minecraft.world.item.Items.NAME_TAG)) return;
+        if (!InstantItemUse.canAutomate(mc)) return;
+        var stack = mc.player.getMainHandItem();
+        if (!stack.is(Items.NAME_TAG) || !stack.has(DataComponents.CUSTOM_NAME)) return;
         if (delay > 0) {
             delay--;
             return;
@@ -33,9 +38,7 @@ public class AutoNametag extends Module {
 
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof net.minecraft.world.entity.LivingEntity living)) continue;
-            if (living.hasCustomName()) continue;
-            if (!living.isAlive() || living.isDeadOrDying()) continue;
-            if (mc.player.distanceToSqr(entity) > range.get() * range.get()) continue;
+            if (living instanceof Player || living.hasCustomName() || !InstantItemUse.reachable(mc, living, range.get())) continue;
 
             if (mc.gameMode.interact(mc.player, entity, net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction()) {
                 mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);

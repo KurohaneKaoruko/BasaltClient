@@ -6,6 +6,7 @@ import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.utils.InstantItemUse;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.ClipContext;
@@ -85,8 +86,7 @@ public class AutoDoor extends Module {
             pendingOpens.clear();
             return;
         }
-        if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu
-                || mc.player.isUsingItem() || mc.options.keyUse.isDown()) return;
+        if (!InstantItemUse.canAutomate(mc) || mc.player.isShiftKeyDown()) return;
 
         if (!closeBehind.get() || !doors.get()) {
             openedDoors.clear();

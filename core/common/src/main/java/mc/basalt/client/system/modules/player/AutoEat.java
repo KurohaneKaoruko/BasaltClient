@@ -69,7 +69,7 @@ public class AutoEat extends Module {
                 foodSlot = slot;
             }
             mc.options.keyUse.setDown(true);
-        } else if (needFood && InstantItemUse.canInteract(mc) && !mc.options.keyUse.isDown() && !mc.options.keyAttack.isDown()) {
+        } else if (needFood && InstantItemUse.canAutomate(mc)) {
             int slot = findFoodSlot();
             if (slot == -1) {
                 return;

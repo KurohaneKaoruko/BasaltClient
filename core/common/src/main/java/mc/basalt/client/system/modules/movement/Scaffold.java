@@ -138,7 +138,7 @@ public class Scaffold extends Module {
             status = "当前模式无法放置";
             return;
         }
-        if (!InstantItemUse.canInteract(mc) || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()) {
+        if (!InstantItemUse.canAutomate(mc)) {
             status = "使用物品时暂停";
             return;
         }

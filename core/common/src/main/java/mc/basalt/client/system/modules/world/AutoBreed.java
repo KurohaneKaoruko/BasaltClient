@@ -4,7 +4,7 @@ import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
-import mc.basalt.client.system.modules.ai.AIControl;
+import mc.basalt.client.utils.InstantItemUse;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.utils.HotbarSelection;
@@ -31,7 +31,7 @@ public class AutoBreed extends Module {
     private int originalSlot = -1;
     private int autoSelectedSlot = -1;
     private int lastObservedSlot = -1;
-    private boolean manualOverride;
+    private int manualPause;
 
     public AutoBreed() {
         super("AutoBreed", "自动繁殖", "使用快捷栏中的合适食物喂养附近成年动物，并安全恢复原快捷栏。", Category.World);
@@ -48,7 +48,7 @@ public class AutoBreed extends Module {
         activeLevel = null;
         switchedPlayer = null;
         lastObservedSlot = -1;
-        manualOverride = false;
+        manualPause = 0;
     }
 
     @Override
@@ -59,7 +59,7 @@ public class AutoBreed extends Module {
         activeLevel = null;
         switchedPlayer = null;
         lastObservedSlot = -1;
-        manualOverride = false;
+        manualPause = 0;
         super.onDisable();
     }
 
@@ -69,7 +69,7 @@ public class AutoBreed extends Module {
             restoreAutoSelectedSlot();
             return;
         }
-        if (AIControl.isMouseDetached()) {
+        if (!InstantItemUse.canAutomate(mc)) {
             restoreAutoSelectedSlot();
             return;
         }
@@ -77,20 +77,15 @@ public class AutoBreed extends Module {
             restoreAutoSelectedSlot();
             cooldowns.clear();
             lastObservedSlot = -1;
-            manualOverride = false;
+            manualPause = 0;
         }
         activeLevel = mc.level;
         detectManualHotbarChange();
+        if (manualPause > 0) manualPause--;
         decrementCooldowns();
 
-        if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu
-                || !mc.player.isAlive() || mc.player.isDeadOrDying() || mc.player.isSpectator()
-                || mc.player.isUsingItem() || mc.options.keyUse.isDown()) {
-            return;
-        }
-
         Animal target = findTarget(mc.player.getMainHandItem());
-        if (target == null && autoSwitch.get() && !manualOverride) {
+        if (target == null && autoSwitch.get() && manualPause == 0) {
             FoodTarget selection = findFoodForTarget();
             if (selection != null) {
                 selectFood(selection.slot());
@@ -98,9 +93,7 @@ public class AutoBreed extends Module {
             }
         }
         if (target == null) {
-            if (findTarget(mc.player.getMainHandItem()) == null) {
-                restoreAutoSelectedSlot();
-            }
+            restoreAutoSelectedSlot();
             return;
         }
 
@@ -120,8 +113,8 @@ public class AutoBreed extends Module {
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Animal animal) || !animal.isAlive() || animal.isDeadOrDying()
                     || animal.isBaby() || animal.isInLove()
-                    || mc.player.distanceToSqr(animal) > range.get() * range.get()
-                    || cooldowns.getOrDefault(animal.getId(), 0) > 0 || !animal.isFood(held)) {
+                    || cooldowns.getOrDefault(animal.getId(), 0) > 0 || !animal.isFood(held)
+                    || !InstantItemUse.reachable(mc, animal, range.get())) {
                 continue;
             }
             return animal;
@@ -133,8 +126,7 @@ public class AutoBreed extends Module {
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Animal animal) || !animal.isAlive() || animal.isDeadOrDying()
                     || animal.isBaby() || animal.isInLove()
-                    || mc.player.distanceToSqr(animal) > range.get() * range.get()
-                    || cooldowns.getOrDefault(animal.getId(), 0) > 0) {
+                    || cooldowns.getOrDefault(animal.getId(), 0) > 0 || !InstantItemUse.reachable(mc, animal, range.get())) {
                 continue;
             }
             for (int slot = 0; slot < 9; slot++) {
@@ -170,7 +162,7 @@ public class AutoBreed extends Module {
         lastObservedSlot = selected;
         if (!moduleSelection) {
             clearSelection();
-            manualOverride = true;
+            manualPause = 40;
         }
     }
 

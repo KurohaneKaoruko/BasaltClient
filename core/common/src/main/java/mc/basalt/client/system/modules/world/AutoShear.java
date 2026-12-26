@@ -5,6 +5,7 @@ import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.utils.InstantItemUse;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.item.Items;
@@ -27,7 +28,7 @@ public class AutoShear extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (!InstantItemUse.canAutomate(mc)) return;
 
         if (!mc.player.getMainHandItem().is(Items.SHEARS)) return;
 
@@ -40,7 +41,7 @@ public class AutoShear extends Module {
             if (!(entity instanceof Sheep sheep)) continue;
             if (sheep.isDeadOrDying() || sheep.hasCustomName() && sheep.isLeashed()) continue;
             if (!sheep.readyForShearing()) continue;
-            if (mc.player.distanceToSqr(sheep) > range.get() * range.get()) continue;
+            if (!InstantItemUse.reachable(mc, sheep, range.get())) continue;
 
             if (mc.gameMode.interact(mc.player, sheep, InteractionHand.MAIN_HAND).consumesAction()) {
                 mc.player.swing(InteractionHand.MAIN_HAND);

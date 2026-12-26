@@ -6,6 +6,7 @@ import mc.basalt.client.system.modules.Category;
 import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
+import mc.basalt.client.utils.InstantItemUse;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.monster.Strider;
@@ -37,8 +38,7 @@ public class AutoMount extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
-        if (mc.player.isPassenger()) return;
+        if (!InstantItemUse.canAutomate(mc) || mc.player.isShiftKeyDown()) return;
         if (!inWater.get() && (mc.player.isInWater() || mc.player.isInLava())) return;
 
         if (delay > 0) {
@@ -58,7 +58,7 @@ public class AutoMount extends Module {
             } else if (striders.get() && entity instanceof Strider strider) {
                 target = strider.isSaddled();
             }
-            if (!target) continue;
+            if (!target || !InstantItemUse.reachable(mc, entity, range.get())) continue;
 
             if (mc.gameMode.interact(mc.player, entity, InteractionHand.MAIN_HAND).consumesAction()) {
                 mc.player.swing(InteractionHand.MAIN_HAND);

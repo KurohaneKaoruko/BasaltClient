@@ -7,6 +7,7 @@ import mc.basalt.client.system.modules.ai.AILocalControl;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.function.Predicate;
@@ -18,6 +19,19 @@ public final class InstantItemUse {
 
     public static boolean canInteract(Minecraft client) {
         return canControl(client) && !client.gameMode.isDestroying();
+    }
+
+    public static boolean canAutomate(Minecraft client) {
+        return canInteract(client) && !client.options.keyUse.isDown() && !client.options.keyAttack.isDown();
+    }
+
+    /** Use the hit box for reach, so large animals can be approached from the side. */
+    public static boolean reachable(Minecraft mc, Entity target, double radius) {
+        double reach = mc.player.entityInteractionRange();
+        return target != mc.player && target.isAlive() && !target.isRemoved() && target.level() == mc.level
+                && mc.player.distanceToSqr(target) <= radius * radius
+                && target.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) <= reach * reach
+                && mc.player.hasLineOfSight(target);
     }
 
     /** Same input ownership rules for starting an interaction and continuing a block break. */

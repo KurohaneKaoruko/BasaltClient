@@ -7,11 +7,14 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
+import mc.basalt.client.utils.HotbarSelection;
+import mc.basalt.client.utils.InstantItemUse;
+import mc.basalt.client.utils.ScaffoldPlacement;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,26 +42,29 @@ public class LiquidFiller extends Module {
 
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (!InstantItemUse.canAutomate(mc) || !mc.player.mayBuild()) return;
 
         if (delay > 0) {
             delay--;
             return;
         }
 
-        // 找方块物品
         int slot = findBlockSlot();
         if (slot == -1) return;
-        if (!keepHotbar.get()) {
-            mc.player.getInventory().selected = slot;
-        }
 
         BlockPos center = mc.player.blockPosition();
-        int r = (int) Math.ceil(range.get());
+        double reach = Math.min(range.get(), mc.player.blockInteractionRange());
+        int r = (int) Math.ceil(reach);
+        Vec3 eye = mc.player.getEyePosition();
+        ItemStack stack = mc.player.getInventory().getItem(slot);
+        BlockItem item = (BlockItem) stack.getItem();
+        if (mc.player.getCooldowns().isOnCooldown(item) || !item.isEnabled(mc.level.enabledFeatures())) return;
 
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
+            if (eye.distanceToSqr(Vec3.atCenterOf(pos)) > reach * reach || mc.level.isOutsideBuildHeight(pos)
+                    || !mc.level.hasChunkAt(pos) || !mc.level.getWorldBorder().isWithinBounds(pos)) continue;
             var fluid = mc.level.getFluidState(pos);
-            if (fluid.isEmpty()) continue;
+            if (fluid.isEmpty() || !mc.level.getBlockState(pos).canBeReplaced() || mc.level.getBlockState(pos).hasBlockEntity()) continue;
             if (onlySource.get() && !fluid.isSource()) continue;
 
             boolean isWater = fluid.is(net.minecraft.tags.FluidTags.WATER);
@@ -66,30 +72,30 @@ public class LiquidFiller extends Module {
             if (liquid.get().equals("水") && !isWater) continue;
             if (liquid.get().equals("岩浆") && !isLava) continue;
 
-            // 找一个相邻实心面放置
-            for (Direction dir : Direction.values()) {
-                BlockPos neighbor = pos.relative(dir);
-                if (!mc.level.getBlockState(neighbor).isFaceSturdy(mc.level, neighbor, dir.getOpposite())) continue;
-
-                BlockHitResult hit = new BlockHitResult(
-                        Vec3.atCenterOf(pos), dir.getOpposite(), neighbor, false);
-                if (mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit).consumesAction()) {
-                    mc.player.swing(InteractionHand.MAIN_HAND);
-                    delay = 2;
-                    return;
+            for (BlockHitResult hit : ScaffoldPlacement.supportFaces(mc.level, pos, eye, reach)) {
+                var context = new BlockPlaceContext(mc.player, InteractionHand.MAIN_HAND, stack, hit);
+                if (!context.canPlace() || !pos.equals(context.getClickedPos())) continue;
+                var planned = item.getBlock().getStateForPlacement(context);
+                if (planned == null || !planned.canSurvive(mc.level, pos) || !mc.level.isUnobstructed(planned, pos,
+                        net.minecraft.world.phys.shapes.CollisionContext.of(mc.player))) continue;
+                int previous = mc.player.getInventory().selected;
+                try {
+                    HotbarSelection.selectSlot(mc, slot);
+                    var result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+                    if (result.shouldSwing()) mc.player.swing(InteractionHand.MAIN_HAND);
+                    delay = result.consumesAction() ? 2 : 5;
+                } finally {
+                    HotbarSelection.selectSlot(mc, previous);
                 }
+                return;
             }
         }
+        delay = 4;
     }
 
     private int findBlockSlot() {
-        if (keepHotbar.get()) {
-            ItemStack stack = mc.player.getMainHandItem();
-            return stack.getItem() instanceof BlockItem ? mc.player.getInventory().selected : -1;
-        }
-        for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getItem(i).getItem() instanceof BlockItem) return i;
-        }
-        return -1;
+        var inv = mc.player.getInventory();
+        var slots = ScaffoldPlacement.blockSlots(inv.items, inv.selected, !keepHotbar.get());
+        return slots.isEmpty() ? -1 : slots.get(0);
     }
 }

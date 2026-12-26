@@ -7,6 +7,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.utils.HotbarSelection;
+import mc.basalt.client.utils.InstantItemUse;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -32,7 +33,7 @@ public class AutoFish extends Module {
     private int originalSlot = -1;
     private int autoSelectedSlot = -1;
     private int lastObservedSlot = -1;
-    private boolean manualOverride;
+    private int manualPause;
 
     public AutoFish() {
         super("AutoFish", "自动钓鱼", "自动收竿和抛竿。", Category.World);
@@ -54,7 +55,7 @@ public class AutoFish extends Module {
         originalSlot = -1;
         autoSelectedSlot = -1;
         lastObservedSlot = -1;
-        manualOverride = false;
+        manualPause = 0;
     }
 
     @Override
@@ -69,7 +70,7 @@ public class AutoFish extends Module {
         waitTimer = 0;
         reeling = false;
         resetBiteDetection();
-        manualOverride = false;
+        manualPause = 0;
     }
 
     @EventHandler
@@ -80,14 +81,13 @@ public class AutoFish extends Module {
         if (switchedPlayer != null && switchedPlayer != player) {
             clearAutoSelection();
             lastObservedSlot = -1;
-            manualOverride = false;
+            manualPause = 0;
         }
         detectManualHotbarChange(player);
+        if (manualPause > 0) manualPause--;
 
         // TickEvent.Pre 在客户端主线程派发；所有背包与物品操作仅在此处执行。
-        if (mc.screen != null || player.containerMenu != player.inventoryMenu
-                || !player.isAlive() || player.isDeadOrDying() || player.isSpectator()
-                || player.isUsingItem() || mc.options.keyUse.isDown()) {
+        if (!InstantItemUse.canAutomate(mc)) {
             resetBiteDetection();
             return;
         }
@@ -117,7 +117,7 @@ public class AutoFish extends Module {
                 resetBiteDetection();
                 return;
             }
-            if (!autoSwitch.get() || manualOverride) return;
+            if (!autoSwitch.get() || manualPause > 0) return;
             originalSlot = player.getInventory().selected;
             autoSelectedSlot = slot;
             switchedPlayer = player;
@@ -150,7 +150,8 @@ public class AutoFish extends Module {
             return;
         }
 
-        if (reeling) return;
+        // A denied reel must not leave the module permanently waiting for the old hook.
+        if (reeling) { reeling = false; resetBiteDetection(); }
 
         // 连续两次下沉采样才算咬钩；收竿后锁定到当前鱼钩消失，避免同一次事件重复触发。
         if (!hook.isInWater() || hook.tickCount <= 20) {
@@ -194,7 +195,7 @@ public class AutoFish extends Module {
         lastObservedSlot = selected;
         if (!moduleSelection) {
             clearAutoSelection();
-            manualOverride = true;
+            manualPause = 40;
             resetBiteDetection();
         }
     }
