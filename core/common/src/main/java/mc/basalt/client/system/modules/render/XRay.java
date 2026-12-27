@@ -6,6 +6,7 @@ import mc.basalt.client.system.modules.Module;
 import mc.basalt.client.event.annotations.EventHandler;
 import mc.basalt.client.event.events.TickEvent;
 import mc.basalt.client.event.events.Render3DEvent;
+import mc.basalt.client.system.settings.BooleanSetting;
 import mc.basalt.client.system.settings.DoubleSetting;
 import mc.basalt.client.system.settings.ModeSetting;
 import mc.basalt.client.utils.RenderUtils;
@@ -21,33 +22,47 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.material.Fluids;
 import java.util.HashSet;
 import java.util.Set;
 
 public class XRay extends Module {
     private static volatile Set<Block> selectedOres = Set.of();
+    private record Terrain(boolean lava, boolean water, boolean bedrock) {}
+    private static volatile Terrain terrain;
     private final ModeSetting mode = new ModeSetting("矿透模式", "自动兼容",
             new String[]{"自动兼容", "原版剔除", "兼容方框", "兼容填充"}, null, value -> { if (isEnabled()) refreshMode(); });
-    private final DoubleSetting radius = new DoubleSetting("矿物范围", 20, 4, 32, 1);
-    private final DoubleSetting maximum = new DoubleSetting("矿物显示上限", 128, 16, 256, 16);
-    private final DoubleSetting budget = new DoubleSetting("每 Tick 扫描方块", 2048, 256, 4096, 256);
+    private final BooleanSetting lava = keepSetting("保留熔岩 / Show lava", true);
+    private final BooleanSetting water = keepSetting("保留水 / Show water", false);
+    private final BooleanSetting bedrock = keepSetting("保留基岩 / Show bedrock", false);
+    private final DoubleSetting radius = new DoubleSetting("矿物范围", 20, 4, 32, 1, this::markers, null);
+    private final DoubleSetting maximum = new DoubleSetting("矿物显示上限", 128, 16, 256, 16, this::markers, null);
+    private final DoubleSetting budget = new DoubleSetting("每 Tick 扫描方块", 2048, 256, 4096, 256, this::markers, null);
     private final Map<BlockPos, Block> scanned = new LinkedHashMap<>();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private List<BlockPos> visibleOres = List.of();
     private net.minecraft.client.multiplayer.ClientLevel scannedLevel;
     private BlockPos origin;
     private int scanIndex, lastRadius;
-    private boolean nativeCulling;
 
     public XRay() {
-        super("XRay", "矿物透视", "自动识别常见性能模组；原版剔除隐藏普通方块，兼容方框/填充独立标记已加载的矿物。", Category.Render);
-        addSetting(mode); addSetting(radius); addSetting(maximum); addSetting(budget);
+        super("XRay", "矿物透视", "隐藏地形并保留矿石原有纹理，支持原版、Sodium 和 Embeddium。自动兼容模式可保留熔岩、水或基岩。", Category.Render);
+        addSetting(mode); addSetting(lava); addSetting(water); addSetting(bedrock);
+        addSetting(radius); addSetting(maximum); addSetting(budget);
+    }
+
+    private boolean markers() { return !XRayScanPolicy.cullsTerrain(mode.get()); }
+
+    private BooleanSetting keepSetting(String name, boolean initial) {
+        return new BooleanSetting(name, initial, () -> "自动兼容".equals(mode.get()),
+                value -> { if (isEnabled() && "自动兼容".equals(mode.get())) refreshMode(); });
     }
 
     @Override
     public void onEnable() {
         super.onEnable();
-        resetScan();
         rebuildOreSet();
         refreshMode();
     }
@@ -55,10 +70,7 @@ public class XRay extends Module {
     @Override
     public void onDisable() {
         super.onDisable();
-        boolean wasNative = nativeCulling;
-        nativeCulling = false; BasaltClient.XRAY_ENABLED = false;
-        resetScan();
-        if (wasNative && mc.level != null && mc.levelRenderer != null) mc.levelRenderer.allChanged();
+        refreshMode();
     }
 
     public static boolean isOre(Block block) {
@@ -66,18 +78,30 @@ public class XRay extends Module {
                 || selectedOres.isEmpty() && OreBlocks.isOre(block.defaultBlockState());
     }
 
-    private void refreshMode() {
-        boolean useNative = XRayScanPolicy.nativeMode(mode.get(), hasAlternativeRenderer());
-        boolean changed = useNative != nativeCulling;
-        nativeCulling = useNative; BasaltClient.XRAY_ENABLED = useNative;
-        resetScan();
-        if (changed && mc.level != null && mc.levelRenderer != null) mc.levelRenderer.allChanged();
+    /** Only called on render snapshots. Never change the live level, collision shapes or targeting. */
+    public static BlockState renderState(BlockState state) {
+        Terrain filter = terrain;
+        if (filter == null || state.isAir() || isOre(state.getBlock())) return state;
+        if (filter.bedrock && state.is(Blocks.BEDROCK)) return state;
+        if (filter.lava || filter.water) {
+            var fluid = state.getFluidState();
+            if (!fluid.isEmpty() && (filter.lava && (fluid.getType().isSame(Fluids.LAVA) || fluid.is(FluidTags.LAVA))
+                    || filter.water && (fluid.getType().isSame(Fluids.WATER) || fluid.is(FluidTags.WATER)))) {
+                return fluid.createLegacyBlock();
+            }
+        }
+        return Blocks.AIR.defaultBlockState();
     }
 
-    private boolean hasAlternativeRenderer() {
-        if (BasaltClient.PLATFORM == null) return true;
-        return BasaltClient.PLATFORM.getLoadedMods().stream().anyMatch(mod ->
-                Set.of("sodium", "embeddium", "rubidium", "magnesium", "vintagium", "nvidium").contains(mod.id()));
+    private void refreshMode() {
+        boolean auto = "自动兼容".equals(mode.get());
+        Terrain next = isEnabled() && !markers()
+                ? new Terrain(auto && lava.get(), auto && water.get(), auto && bedrock.get()) : null;
+        boolean changed = !java.util.Objects.equals(terrain, next);
+        terrain = next;
+        BasaltClient.XRAY_ENABLED = next != null;
+        resetScan();
+        if (changed && mc != null && mc.level != null && mc.levelRenderer != null) mc.levelRenderer.allChanged();
     }
 
     private void rebuildOreSet() {
@@ -99,7 +123,7 @@ public class XRay extends Module {
         if (scannedLevel != mc.level) {
             resetScan(); scannedLevel = mc.level; rebuildOreSet();
         }
-        if (nativeCulling) return;
+        if (terrain != null) return;
         int range = radius.get().intValue();
         BlockPos center = mc.player.blockPosition();
         if (origin == null || range != lastRadius || origin.distSqr(center) > 16) {
@@ -133,7 +157,7 @@ public class XRay extends Module {
 
     @EventHandler
     public void render(Render3DEvent event) {
-        if (nativeCulling || mc.player == null || scannedLevel != mc.level || visibleOres.isEmpty()) return;
+        if (terrain != null || mc.player == null || scannedLevel != mc.level || visibleOres.isEmpty()) return;
         boolean fill = mode.get().equals("兼容填充");
         List<AABB> boxes = new ArrayList<>(visibleOres.size());
         for (BlockPos pos : visibleOres) boxes.add(new AABB(pos).inflate(0.002));

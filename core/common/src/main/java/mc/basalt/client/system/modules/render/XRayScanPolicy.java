@@ -5,8 +5,8 @@ public final class XRayScanPolicy {
     public static final int MAX_CACHED_ORES = 2048;
     private XRayScanPolicy() { }
 
-    public static boolean nativeMode(String mode, boolean alternativeRenderer) {
-        return "原版剔除".equals(mode) || "自动兼容".equals(mode) && !alternativeRenderer;
+    public static boolean cullsTerrain(String mode) {
+        return "自动兼容".equals(mode) || "原版剔除".equals(mode);
     }
 
     public static int centeredOffset(int index) {

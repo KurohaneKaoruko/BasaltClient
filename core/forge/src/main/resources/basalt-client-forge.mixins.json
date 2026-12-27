@@ -7,10 +7,11 @@
 		"AIPlayerListAccess",
 		"MixinConnection",
 		"MixinPlayerEntity",
-		"MixinBlock",
 		"MixinLevel"
 	],
 	"client": [
+		"MixinXRayRegion",
+		"MixinXRaySlice",
 		"MixinInvincibilityDamage",
 		"MixinInvincibilityPlayer",
 		"MixinArchitecturyPlayerHooks",
